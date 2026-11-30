@@ -28,27 +28,73 @@ if (!$pesanan) {
     exit;
 }
 
-// Rincian layanan
+// Rincian batch pesanan (mendukung transaksi gabungan multi-layanan via token_nota)
+$batchPesanan = [$pesanan];
+if (!empty($pesanan['token_nota'])) {
+    $stmtBatch = $pdo->prepare(
+        "SELECT p.*,
+                pl.nama AS nama_pelanggan,
+                pl.no_telepon AS no_pelanggan,
+                k.nama AS nama_karyawan
+           FROM pesanan p
+           JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+           LEFT JOIN karyawan k ON k.id_karyawan = p.id_karyawan
+          WHERE p.token_nota = :token
+          ORDER BY p.id_pesanan ASC"
+    );
+    $stmtBatch->execute(['token' => $pesanan['token_nota']]);
+    $resBatch = $stmtBatch->fetchAll();
+    if (!empty($resBatch)) {
+        $batchPesanan = $resBatch;
+    }
+}
+
+$isMulti = count($batchPesanan) > 1;
+$batchIds = array_column($batchPesanan, 'id_pesanan');
+$placeholders = implode(',', array_fill(0, count($batchIds), '?'));
+
+// Rincian layanan seluruh sub-pesanan dalam batch
 $stmtDetail = $pdo->prepare(
-    "SELECT d.qty, d.harga_satuan, d.catatan, l.nama_layanan, l.satuan
+    "SELECT d.id_pesanan, d.qty, d.harga_satuan, d.catatan, l.nama_layanan, l.satuan, p.kode_pesanan
        FROM detail_pesanan d
        JOIN layanan l ON l.id_layanan = d.id_layanan
-      WHERE d.id_pesanan = :id
-      ORDER BY d.id_pesanan ASC"
+       JOIN pesanan p ON p.id_pesanan = d.id_pesanan
+      WHERE d.id_pesanan IN ($placeholders)
+      ORDER BY d.id_pesanan ASC, d.id_detail_pesanan ASC"
 );
-$stmtDetail->execute(['id' => $id]);
+$stmtDetail->execute($batchIds);
 $daftarDetail = $stmtDetail->fetchAll();
 
 // Transaksi pembayaran valid terakhir
 $stmtTrx = $pdo->prepare(
     "SELECT * FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'valid'
+      WHERE id_pesanan IN ($placeholders) AND status_transaksi = 'lunas'
       ORDER BY tanggal_bayar DESC LIMIT 1"
 );
-$stmtTrx->execute(['id' => $id]);
+$stmtTrx->execute($batchIds);
 $trx = $stmtTrx->fetch();
 
-$isLunas = ($pesanan['status_bayar'] === 'lunas');
+// Status lunas jika semua sub-pesanan lunas
+$isLunas = true;
+$subtotalLayanan = 0.0;
+$diskon          = 0.0;
+$biayaTambahan   = 0.0;
+$totalHarga      = 0.0;
+$catatanList     = [];
+
+foreach ($batchPesanan as $sp) {
+    if (strtolower((string) $sp['status_bayar']) !== 'lunas') {
+        $isLunas = false;
+    }
+    $subtotalLayanan += (float) $sp['subtotal_layanan'];
+    $diskon          += (float) ($sp['diskon'] ?? 0);
+    $biayaTambahan   += (float) $sp['biaya_tambahan'];
+    $totalHarga      += (float) $sp['total_harga'];
+    if (!empty($sp['catatan'])) {
+        $catatanList[] = trim((string) $sp['catatan']);
+    }
+}
+$catatanGabungan = !empty($catatanList) ? implode(' | ', array_unique($catatanList)) : '-';
 
 // ---------- Helper format ----------
 $bulanPanjang = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -59,16 +105,13 @@ $tglPendek  = fn(string $d) => date('d', strtotime($d)) . ' ' . $bulanPendek[(in
 $tglJam     = fn(string $d) => $tglPanjang($d) . ', ' . date('H:i', strtotime($d)) . ' WIB';
 $rp         = fn($n) => 'Rp ' . number_format((float) $n, 0, ',', '.');
 
-$kode          = $pesanan['kode_pesanan'];
+$kodeUtama     = $pesanan['kode_pesanan'];
+$kodeInduk     = $isMulti ? preg_replace('/-[0-9]+$/', '', $kodeUtama) : $kodeUtama;
+$kode          = $kodeInduk;
 $waktuPesan    = $tglJam($pesanan['tanggal_pesan']);
 $tanggalMasuk  = $tglPendek($pesanan['tanggal_pesan']);
 $estimasi      = $pesanan['estimasi_selesai'] ? $tglPendek($pesanan['estimasi_selesai']) : '-';
 $kasir         = $pesanan['nama_karyawan'] ?: '-';
-
-$subtotalLayanan = (float) $pesanan['subtotal_layanan'];
-$diskon          = (float) ($pesanan['diskon'] ?? 0);
-$biayaTambahan   = (float) $pesanan['biaya_tambahan'];
-$totalHarga      = (float) $pesanan['total_harga'];
 
 // Metode & referensi pembayaran
 $metodeKey = $trx ? strtolower($trx['jenis_pembayaran']) : '';
@@ -78,7 +121,7 @@ $waktuBayar = $trx && !empty($trx['tanggal_bayar']) ? $tglJam($trx['tanggal_baya
 $noRef = $trx['no_referensi'] ?? $trx['kode_referensi'] ?? $trx['kode_transaksi'] ?? null;
 if (!$noRef) {
     $prefix = ['tunai' => 'CS', 'qris' => 'QR', 'transfer' => 'TF'][$metodeKey] ?? 'TX';
-    $noRef = $prefix . '-' . preg_replace('/\D/', '', $kode) . '-FW';
+    $noRef = $prefix . '-' . preg_replace('/\D/', '', $kodeUtama) . '-FW';
 }
 
 // Link WhatsApp ke pelanggan
@@ -100,9 +143,9 @@ if (!empty($tokenNota)) {
 $stmtSumBayar = $pdo->prepare(
     "SELECT COALESCE(SUM(jumlah_bayar), 0)
        FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'valid'"
+      WHERE id_pesanan IN ($placeholders) AND status_transaksi = 'lunas'"
 );
-$stmtSumBayar->execute(['id' => $id]);
+$stmtSumBayar->execute($batchIds);
 $totalBayar = (float) $stmtSumBayar->fetchColumn();
 if ($totalBayar <= 0 && $isLunas) {
     $totalBayar = $totalHarga;
@@ -123,14 +166,15 @@ if (!empty($pesanan['estimasi_selesai'])) {
     $tglEst = date('Y-m-d', strtotime($pesanan['estimasi_selesai']));
     $estText = "{$durasiHari} Hari {$tglEst}";
 }
-$catatanText = !empty($pesanan['catatan']) ? trim($pesanan['catatan']) : '-';
+$catatanText = $catatanGabungan;
 
 $itemsText = '';
 foreach ($daftarDetail as $d) {
     $subtotalItem = (float) $d['qty'] * (float) $d['harga_satuan'];
     $satuanItem = !empty($d['satuan']) ? $d['satuan'] : 'kg';
     $qtyItem = (float) $d['qty'];
-    $itemsText .= "{$d['nama_layanan']} (" . $rp($d['harga_satuan']) . " x {$qtyItem}{$satuanItem})\n"
+    $subPfx = $isMulti ? "[{$d['kode_pesanan']}] " : "";
+    $itemsText .= "{$subPfx}{$d['nama_layanan']} (" . $rp($d['harga_satuan']) . " x {$qtyItem}{$satuanItem})\n"
                 . $rp($subtotalItem) . "\n";
 }
 $itemsText = rtrim($itemsText, "\n");
@@ -140,9 +184,15 @@ if (!empty($urlNota)) {
     $linkDigitalText = "\n\nCek status laundry anda dengan mengklik link :\n" . $urlNota;
 }
 
+$subPesananWa = '';
+if ($isMulti) {
+    $subPesananWa = "Sub Pesanan : " . implode(', ', array_column($batchPesanan, 'kode_pesanan')) . "\n";
+}
+
 $pesanWa = "Fast Wash Laundry Services\n"
          . "------------------------------\n"
          . "No Nota : {$kode}\n"
+         . $subPesananWa
          . "Tanggal : {$tglPesanIso}\n"
          . "Pembayaran : {$statusBayarText}\n"
          . "Status : {$statusPengerjaanText}\n"
@@ -292,6 +342,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <span class="nota-badge nota-badge-no"><i></i>BELUM LUNAS / UNPAID</span>
             <?php endif; ?>
             <div class="nota-kode"><?php echo e($kode); ?></div>
+            <?php if ($isMulti): ?>
+                <div style="font-size: 11px; color: #0085FF; font-weight: 600; margin-top: 2px;">
+                    Sub Pesanan: <?php echo e(implode(', ', array_column($batchPesanan, 'kode_pesanan'))); ?>
+                </div>
+            <?php endif; ?>
             <div class="nota-tgl"><?php echo e($waktuPesan); ?></div>
         </div>
     </div>
@@ -330,7 +385,14 @@ require_once __DIR__ . '/../includes/header.php';
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0085ff" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="2"/></svg>
                         </div>
                         <div>
-                            <div class="nota-svc-nama"><?php echo e($d['nama_layanan']); ?></div>
+                            <div class="nota-svc-nama">
+                                <?php echo e($d['nama_layanan']); ?>
+                                <?php if ($isMulti): ?>
+                                    <span style="font-size: 11px; font-weight: 700; color: #0085FF; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 9999px; padding: 2px 8px; margin-left: 6px;">
+                                        <?php echo e($d['kode_pesanan']); ?>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
                             <div class="nota-svc-ket"><?php echo e($ket); ?></div>
                         </div>
                     </div>
@@ -378,7 +440,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="nota-foot">
-        <p class="nota-catatan"><b>Catatan Pesanan:</b> <?php echo e(trim((string) $pesanan['catatan']) ?: '-'); ?></p>
+        <p class="nota-catatan"><b>Catatan Pesanan:</b> <?php echo e($catatanGabungan); ?></p>
         <p class="nota-sk"><b>Syarat &amp; Ketentuan:</b></p>
         <p class="nota-sk-txt">Pengambilan barang wajib menunjukkan nota digital ini atau struk fisik. Klaim kehilangan atau kerusakan maksimal 1×24 jam sejak pesanan diterima. barang yang tidak diambil dalam tempo 30 hari di luar tanggung jawab kami.</p>
         <p class="nota-thanks">Terima kasih telah mempercayakan laundry Anda kepada Fast Wash!</p>

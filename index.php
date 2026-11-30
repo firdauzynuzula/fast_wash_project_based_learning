@@ -63,6 +63,7 @@ $routes = [
     'log-activity/index'      => 'log-activity/index.php',
 
     'nota'                    => 'pelanggan/pesanan.php',
+    'nota/status'             => 'pelanggan/api_status.php',
 
     'pengaturan'              => 'pengaturan/index.php',
     'pengaturan/index'        => 'pengaturan/index.php',
