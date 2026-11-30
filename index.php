@@ -47,9 +47,10 @@ $routes = [
     'pesanan/proses_undo'  => 'pesanan/proses_undo.php',
     'pesanan/hapus'        => 'pesanan/hapus.php',
 
-    'pembayaran'              => 'pembayaran/index.php',
-    'pembayaran/index'        => 'pembayaran/index.php',
-    'pembayaran/riwayat'      => 'pembayaran/riwayat.php',
+    'pembayaran'               => 'pembayaran/index.php',
+    'pembayaran/index'         => 'pembayaran/index.php',
+    'pembayaran/proses_tambah' => 'pembayaran/proses_tambah.php',
+    'pembayaran/proses_void'   => 'pembayaran/proses_void.php',
 
     'laporan/index'           => 'laporan/index.php',
     'laporan'                 => 'laporan/index.php',

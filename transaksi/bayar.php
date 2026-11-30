@@ -34,12 +34,7 @@ if ($pesanan['status_bayar'] === 'lunas') {
     exit;
 }
 
-$idKaryawan = (int) ($_SESSION['id_karyawan'] ?? $_SESSION['user_id'] ?? 1);
-$checkKaryawan = $pdo->prepare("SELECT id_karyawan FROM karyawan WHERE id_karyawan = :id");
-$checkKaryawan->execute(['id' => $idKaryawan]);
-if (!$checkKaryawan->fetch()) {
-    $idKaryawan = (int) $pdo->query("SELECT id_karyawan FROM karyawan LIMIT 1")->fetchColumn() ?: 1;
-}
+$idKaryawan = ambil_id_karyawan_sesi($pdo);
 
 try {
     // Catat ke riwayat_transaksi
@@ -48,7 +43,7 @@ try {
         INSERT INTO riwayat_transaksi (
             id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi
         ) VALUES (
-            :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'valid'
+            :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'lunas'
         )
     ");
     $stmtBayar->execute([
@@ -57,6 +52,13 @@ try {
         'jumlah_bayar'     => $pesanan['total_harga'],
         'jenis_pembayaran' => $metode,
     ]);
+
+    catat_log_aktifitas(
+        $pdo,
+        'Transaksi',
+        'catat_pembayaran',
+        "Pembayaran pesanan {$pesanan['kode_pesanan']} sebesar Rp " . number_format((float) $pesanan['total_harga'], 0, ',', '.') . " (" . strtoupper($metode) . ") dicatat lunas."
+    );
 
     $_SESSION['flash_sukses'] = "Pembayaran pesanan {$pesanan['kode_pesanan']} sebesar Rp " . number_format((float) $pesanan['total_harga'], 0, ',', '.') . " (" . strtoupper($metode) . ") berhasil dikonfirmasi LUNAS.";
 
