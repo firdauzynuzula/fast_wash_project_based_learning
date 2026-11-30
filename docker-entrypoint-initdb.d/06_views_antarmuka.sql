@@ -19,7 +19,10 @@ SELECT
       WHERE tanggal_pesan >= NOW() - INTERVAL '30 days')                           AS pelanggan_aktif,
     (SELECT COUNT(*) FROM pelanggan
       WHERE tanggal_daftar >= DATE_TRUNC('week', NOW()))                           AS pelanggan_baru_minggu_ini,
-    (SELECT COUNT(*) FROM pesanan WHERE status = 'selesai')                        AS siap_diambil;
+    (SELECT COUNT(*) FROM pesanan WHERE status = 'selesai')                        AS siap_diambil,
+    (SELECT COUNT(*) FROM pesanan
+      WHERE status = 'selesai'
+        AND COALESCE(estimasi_selesai, waktu_selesai)::TIME <= TIME '17:00:00')    AS siap_diambil_sebelum_17;
 
 -- =====================================================================
 -- 2. VIEW DASBOR: GRAFIK PENDAPATAN 7 HARI TERAKHIR

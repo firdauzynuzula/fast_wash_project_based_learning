@@ -47,7 +47,7 @@ COMMENT ON COLUMN karyawan.status_aktif IS 'Status keaktifan bekerja (true = akt
 -- Katalog jenis layanan laundry, tarif per satuan, dan durasi estimasi
 CREATE TABLE IF NOT EXISTS layanan (
     id_layanan      SERIAL PRIMARY KEY,
-    nama_layanan    VARCHAR(100)  NOT NULL,
+    nama_layanan    VARCHAR(100)  NOT NULL UNIQUE,
     harga           NUMERIC(12,2) NOT NULL CHECK (harga >= 0),
     satuan          VARCHAR(30)   NOT NULL DEFAULT 'kg',
     durasi_jam      INTEGER       NOT NULL CHECK (durasi_jam >= 0),

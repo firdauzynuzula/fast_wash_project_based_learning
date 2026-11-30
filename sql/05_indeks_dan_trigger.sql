@@ -22,7 +22,8 @@ CREATE INDEX IF NOT EXISTS idx_transaksi_pesanan        ON riwayat_transaksi (id
 CREATE INDEX IF NOT EXISTS idx_transaksi_tanggal_bayar  ON riwayat_transaksi (tanggal_bayar);
 CREATE INDEX IF NOT EXISTS idx_log_waktu                ON log_aktifitas (waktu DESC);
 CREATE INDEX IF NOT EXISTS idx_log_pengguna             ON log_aktifitas (id_pengguna);
-CREATE INDEX IF NOT EXISTS idx_log_pesanan              ON log_aktifitas (id_pesanan);
+CREATE INDEX IF NOT EXISTS idx_log_kategori             ON log_aktifitas (kategori);
+CREATE INDEX IF NOT EXISTS idx_log_aksi                 ON log_aktifitas (aksi);
 
 -- =====================================================================
 -- 2. FUNGSI HITUNG STATUS BAYAR DARI TRANSAKSI VALID
@@ -36,7 +37,7 @@ RETURNS VARCHAR AS $$
            END
       FROM (SELECT COALESCE(SUM(jumlah_bayar), 0) AS bayar
               FROM riwayat_transaksi
-             WHERE id_pesanan = p_id_pesanan AND status_transaksi = 'valid') s;
+             WHERE id_pesanan = p_id_pesanan AND status_transaksi = 'lunas') s;
 $$ LANGUAGE sql STABLE;
 
 -- =====================================================================
@@ -129,10 +130,7 @@ BEGIN
     IF (NEW.id_pesanan, NEW.id_karyawan, NEW.tanggal_bayar, NEW.jumlah_bayar, NEW.jenis_pembayaran)
        IS DISTINCT FROM
        (OLD.id_pesanan, OLD.id_karyawan, OLD.tanggal_bayar, OLD.jumlah_bayar, OLD.jenis_pembayaran) THEN
-        RAISE EXCEPTION 'Data transaksi pembayaran tidak boleh diubah langsung demi integritas pembukuan kas. Gunakan mekanisme status void untuk pembatalan.';
-    END IF;
-    IF OLD.status_transaksi = 'void' AND NEW.status_transaksi = 'valid' THEN
-        RAISE EXCEPTION 'Transaksi yang sudah berstatus void tidak dapat diaktifkan kembali.';
+        RAISE EXCEPTION 'Data transaksi pembayaran tidak boleh diubah langsung demi integritas pembukuan kas.';
     END IF;
     RETURN NEW;
 END;
