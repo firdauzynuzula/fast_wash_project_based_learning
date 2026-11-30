@@ -54,6 +54,9 @@ switch ($aksi) {
             'harga'     => $harga,
             'aktif'     => $aktif,
         ];
+        if (!empty($pdo)) {
+            catat_log_aktifitas($pdo, 'Pengaturan', 'TAMBAH_LAYANAN', "Menambahkan layanan baru: {$nama} (Rp " . number_format($harga, 0, ',', '.') . ")");
+        }
         flashLayanan('sukses', 'Berhasil', 'Layanan baru berhasil ditambahkan.');
         break;
 
@@ -75,6 +78,9 @@ switch ($aksi) {
         }
         unset($item);
         if ($ditemukan) {
+            if (!empty($pdo)) {
+                catat_log_aktifitas($pdo, 'Pengaturan', 'EDIT_LAYANAN', "Memperbarui layanan #{$id}: {$nama} (Rp " . number_format($harga, 0, ',', '.') . ")");
+            }
             flashLayanan('sukses', 'Berhasil', 'Perubahan berhasil disimpan.');
         } else {
             flashLayanan('gagal', 'Gagal', 'Layanan tidak ditemukan.');
@@ -85,6 +91,9 @@ switch ($aksi) {
         $sebelum = count($daftar);
         $daftar  = array_values(array_filter($daftar, fn($item) => (int) $item['id'] !== $id));
         if (count($daftar) < $sebelum) {
+            if (!empty($pdo)) {
+                catat_log_aktifitas($pdo, 'Pengaturan', 'HAPUS_LAYANAN', "Menghapus layanan #{$id} dari katalog");
+            }
             flashLayanan('sukses', 'Berhasil', 'Layanan berhasil dihapus.');
         } else {
             flashLayanan('gagal', 'Gagal', 'Layanan tidak ditemukan.');

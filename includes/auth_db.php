@@ -297,6 +297,16 @@ function daftarkan_karyawan(PDO $pdo, string $nama, string $email, string $telep
         ]);
         $idPengguna = (int) $stmtU->fetchColumn();
 
+        $stmtLogReg = $pdo->prepare("
+            INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+            VALUES (:u, NOW(), 'Keamanan', 'REGISTER', :d, :ip)
+        ");
+        $stmtLogReg->execute([
+            ':u'  => $idPengguna,
+            ':d'  => "Pendaftaran akun karyawan baru: {$nama} ({$email})",
+            ':ip' => substr(function_exists('ambil_ip_klien') ? ambil_ip_klien() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), 0, 45),
+        ]);
+
         $pdo->commit();
 
         return [
@@ -461,6 +471,16 @@ function perbarui_kata_sandi_reset(PDO $pdo, string $token, string $passwordBaru
         // 3. Putuskan semua sesi aktif lama di tabel sesi_login
         $stmtSesi = $pdo->prepare("UPDATE sesi_login SET waktu_logout = NOW() WHERE id_pengguna = :id AND waktu_logout IS NULL");
         $stmtSesi->execute([':id' => $idPengguna]);
+
+        $stmtLogReset = $pdo->prepare("
+            INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+            VALUES (:u, NOW(), 'Keamanan', 'RESET_PASSWORD', :d, :ip)
+        ");
+        $stmtLogReset->execute([
+            ':u'  => $idPengguna,
+            ':d'  => "Berhasil memperbarui kata sandi akun {$tokenData['nama']} ({$tokenData['email']}) melalui tautan reset",
+            ':ip' => substr(function_exists('ambil_ip_klien') ? ambil_ip_klien() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), 0, 45),
+        ]);
 
         $pdo->commit();
         return true;
