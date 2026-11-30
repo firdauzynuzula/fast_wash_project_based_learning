@@ -1,8 +1,10 @@
+
 <?php
 /**
  * Fast Wash - Daftar Pelanggan
- * Tampilan disesuaikan dengan referensi Figma, memakai data dummy.
+ * Data diambil dari database PostgreSQL.
  */
+
 $title = 'Data Pelanggan';
 $breadcrumb = [
     ['label' => 'Pelanggan', 'url' => 'pelanggan/list'],
@@ -11,16 +13,37 @@ $breadcrumb = [
 
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/koneksi.php';
 
-$pelanggan = [
-    ['nama' => 'Alyssa Naura',   'wa' => '+62 821-3456-9846', 'pesanan' => 12, 'pengeluaran' => 540000, 'warna' => 'blue'],
-    ['nama' => 'Nadya Alya',     'wa' => '+62 821-3456-9846', 'pesanan' => 9,  'pengeluaran' => 360000, 'warna' => 'slate'],
-    ['nama' => 'Indira Sabrina', 'wa' => '+62 821-3456-9846', 'pesanan' => 7,  'pengeluaran' => 280000, 'warna' => 'sky'],
-    ['nama' => 'Sarah Amanda',   'wa' => '+62 821-3456-9846', 'pesanan' => 4,  'pengeluaran' => 160000, 'warna' => 'violet'],
-    ['nama' => 'Areta Neila',    'wa' => '+62 821-3456-9846', 'pesanan' => 2,  'pengeluaran' => 75000,  'warna' => 'teal'],
-    ['nama' => 'Ayusha Marella', 'wa' => '+62 821-3456-9846', 'pesanan' => 1,  'pengeluaran' => 45000,  'warna' => 'indigo'],
-];
+$pelanggan = [];
+$dbError = '';
+
+try {
+    $sql = "SELECT id_pelanggan, nama, no_telepon, alamat, tanggal_daftar
+            FROM pelanggan
+            ORDER BY id_pelanggan DESC";
+
+    $stmt = $pdo->query($sql);
+    $dataDatabase = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $warnaAvatar = ['blue', 'slate', 'sky', 'violet', 'teal', 'indigo'];
+
+    foreach ($dataDatabase as $i => $data) {
+        $pelanggan[] = [
+            'id'           => $data['id_pelanggan'],
+            'nama'         => $data['nama'],
+            'wa'           => $data['no_telepon'],
+            'pesanan'      => 0,
+            'pengeluaran'  => 0,
+            'warna'        => $warnaAvatar[$i % count($warnaAvatar)]
+        ];
+    }
+
+} catch (PDOException $e) {
+    $dbError = $e->getMessage();
+}
+
+require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
@@ -367,7 +390,8 @@ $pelanggan = [
 <div class="cf-modal" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfModalTitle">
     <div class="cf-modal-card">
         <h3 id="cfModalTitle">Tambah Pelanggan</h3>
-        <form id="cfForm">
+        <form id="cfForm" action="../pelanggan/proses_tambah" method="POST">
+             <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
           <!-- Nama Pelanggan -->
 <label>
     <span class="cf-label-text">Nama Pelanggan</span>
@@ -382,7 +406,13 @@ $pelanggan = [
             </g>
         </svg>
 
-        <input id="cfName" required placeholder="Masukkan nama pelanggan">
+        <input
+        id="cfName"
+        name="nama"
+        type="text"
+        required
+           placeholder="Masukkan nama pelanggan"
+>
     </div>
 </label>
 
@@ -398,7 +428,13 @@ $pelanggan = [
                 d="M6.62 10.79c1.44 2.83 3.76 5.15 6.59 6.59l2.2-2.2c.28-.28.67-.36 1.02-.25c1.12.37 2.32.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57c.11.35.03.74-.25 1.02z" />
         </svg>
 
-        <input id="cfPhone" required placeholder="+62 ...">
+        <input
+    id="cfPhone"
+    name="no_telepon"
+        type="text"
+        required
+           placeholder="+62 ..."
+>
     </div>
 </label>
             <div class="cf-modal-actions"><button type="button" onclick="cfCloseModal()">Batal</button><button type="submit">Simpan</button></div>
@@ -458,18 +494,7 @@ function cfShowSuccess() {
     clearTimeout(cfSuccessTimer);
     cfSuccessTimer = setTimeout(() => success.classList.remove('show'), 2300);
 }
-document.getElementById('cfForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const nama = document.getElementById('cfName').value.trim();
-    const wa = document.getElementById('cfPhone').value.trim();
-    if (!nama || !wa) return;
-    cfCustomers.unshift({nama:nama,wa:wa,pesanan:0,pengeluaran:0,warna:'blue'});
-    document.getElementById('cfForm').reset();
-    cfCloseModal();
-    cfPage=1;
-    cfRender();
-    cfShowSuccess();
-});
+
 document.getElementById('cfModal').addEventListener('click', e => { if(e.target.id==='cfModal') cfCloseModal(); });
 function cfExport() {
     const lines = [['Nama Pelanggan','Nomor WhatsApp','Total Pesanan','Total Pengeluaran'], ...cfFiltered().map(c=>[c.nama,c.wa,c.pesanan,c.pengeluaran])];
