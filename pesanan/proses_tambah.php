@@ -127,42 +127,72 @@ try {
     // (mis. tambah jumlah_bayar / id_karyawan) -> samakan dengan transaksi/bayar.php
     $stmtTrx = $pdo->prepare("
         INSERT INTO riwayat_transaksi (id_pesanan, jumlah_bayar, jenis_pembayaran, status_transaksi, tanggal_bayar)
-        VALUES (:id_pesanan, :jumlah, :jenis, 'valid', NOW())
+        VALUES (:id_pesanan, :jumlah, :jenis, 'lunas', NOW())
     ");
 
+    // Cari nomor urut pesanan berikutnya berbasis angka terbesar di kode_pesanan atau id_pesanan
+    $stmtMaxKode = $pdo->query("SELECT kode_pesanan FROM pesanan WHERE kode_pesanan ~ '^#FW[0-9]{2}[0-9]+' ORDER BY id_pesanan DESC LIMIT 50");
+    $allCodes = $stmtMaxKode->fetchAll(PDO::FETCH_COLUMN);
+    $maxNum = 0;
+    foreach ($allCodes as $c) {
+        if (preg_match('/^#FW[0-9]{2}([0-9]{3,})(?:-[0-9]+)?$/', (string) $c, $m)) {
+            $numVal = (int) $m[1];
+            if ($numVal > $maxNum) {
+                $maxNum = $numVal;
+            }
+        }
+    }
+    $maxId = (int) $pdo->query("SELECT COALESCE(MAX(id_pesanan), 0) FROM pesanan")->fetchColumn();
+    $nextNum = max($maxNum, $maxId) + 1;
+    $baseKode = '#FW' . date('y') . sprintf('%03d', $nextNum);
+
+    // Pastikan tidak ada bentrokan kode
+    while (true) {
+        $stmtCekKode->execute(['k' => $baseKode]);
+        if (!$stmtCekKode->fetch()) {
+            $stmtCekSub = $pdo->prepare("SELECT 1 FROM pesanan WHERE kode_pesanan LIKE :pfx LIMIT 1");
+            $stmtCekSub->execute(['pfx' => $baseKode . '-%']);
+            if (!$stmtCekSub->fetch()) {
+                break;
+            }
+        }
+        $nextNum++;
+        $baseKode = '#FW' . date('y') . sprintf('%03d', $nextNum);
+    }
+
     $tokenNota = bin2hex(random_bytes(16));
+    $isMulti = count($items) > 1;
     $idsBaru = [];
 
-    foreach ($items as $it) {
-        $nextNum = ((int) $pdo->query("SELECT MAX(id_pesanan) FROM pesanan")->fetchColumn()) + 1;
-        $kode = '#FW' . date('y') . sprintf('%03d', $nextNum);
+    // Simpan pesanan: jika 1 layanan pakai kode induk, jika multi layanan pakai Sub-ID (#FWYYNNN-1, #FWYYNNN-2)
+    foreach ($items as $idx => $it) {
+        $kodePesanan = $isMulti ? ($baseKode . '-' . ($idx + 1)) : $baseKode;
 
-        $stmtCekKode->execute(['k' => $kode]);
-        if ($stmtCekKode->fetch()) {
-            $kode .= '-' . rand(10, 99);
-        }
-
-        $catatanFinal = $it['catatan'];
+        $catatanItem = [];
         if ($it['express']) {
-            $catatanFinal = ($catatanFinal !== '' ? $catatanFinal . ' | ' : '') . 'Layanan Cepat (6 Jam)';
+            $catatanItem[] = 'Layanan Cepat (6 Jam)';
         }
+        if ($it['catatan'] !== '') {
+            $catatanItem[] = $it['catatan'];
+        }
+        $catatanFinal = !empty($catatanItem) ? implode(' | ', $catatanItem) : null;
 
         $stmtPesanan->execute([
             'id_pelanggan'     => $idPelanggan,
             'id_karyawan'      => $idKaryawan,
-            'kode_pesanan'     => $kode,
+            'kode_pesanan'     => $kodePesanan,
             'estimasi_selesai' => date('Y-m-d H:i:s', strtotime("+{$it['jam']} hours")),
             'subtotal_layanan' => $it['subtotal'],
             'biaya_tambahan'   => $it['biaya'],
             'total_harga'      => $it['total'],
             'status_bayar'     => $statusBayar,
-            'catatan'          => $catatanFinal ?: null,
+            'catatan'          => $catatanFinal,
             'token_nota'       => $tokenNota,
         ]);
-        $idPesanan = (int) $stmtPesanan->fetchColumn();
+        $idPesananSub = (int) $stmtPesanan->fetchColumn();
 
         $stmtDetail->execute([
-            'id_pesanan'   => $idPesanan,
+            'id_pesanan'   => $idPesananSub,
             'id_layanan'   => $it['id_layanan'],
             'qty'          => $it['qty'],
             'harga_satuan' => $it['harga'],
@@ -170,19 +200,26 @@ try {
         ]);
 
         $stmtRiwayat->execute([
-            'id_pesanan'  => $idPesanan,
+            'id_pesanan'  => $idPesananSub,
             'id_karyawan' => $idKaryawan,
         ]);
 
         if ($statusBayar === 'lunas') {
             $stmtTrx->execute([
-                'id_pesanan' => $idPesanan,
+                'id_pesanan' => $idPesananSub,
                 'jumlah'     => $it['total'],
-                'jenis'      => $it['metode'],
+                'jenis'      => $metodeBayar,
             ]);
         }
 
-        $idsBaru[] = $idPesanan;
+        catat_log_aktifitas(
+            $pdo,
+            'Status Pesanan',
+            'BUAT_PESANAN',
+            "Membuat pesanan baru {$kodePesanan} (Total: Rp " . number_format($it['total'], 0, ',', '.') . ", Status Bayar: {$statusBayar})"
+        );
+
+        $idsBaru[] = $idPesananSub;
     }
 
     $pdo->commit();

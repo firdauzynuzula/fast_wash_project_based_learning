@@ -10,7 +10,7 @@ if ($id <= 0) {
 }
 
 // Pesanan yang dibuka (jangkar)
-$stmtAnchor = $pdo->prepare("SELECT id_pesanan, id_pelanggan, tanggal_pesan FROM pesanan WHERE id_pesanan = :id");
+$stmtAnchor = $pdo->prepare("SELECT id_pesanan, id_pelanggan, tanggal_pesan, token_nota FROM pesanan WHERE id_pesanan = :id");
 $stmtAnchor->execute(['id' => $id]);
 $anchor = $stmtAnchor->fetch();
 
@@ -19,25 +19,44 @@ if (!$anchor) {
     exit;
 }
 
-// Semua pesanan dalam 1 kali transaksi:
-// pelanggan sama + waktu pesan sama (NOW() di PostgreSQL identik dalam satu transaksi database)
-$stmtGrup = $pdo->prepare(
-    "SELECT p.*,
-            pl.nama AS nama_pelanggan,
-            (SELECT string_agg(l.nama_layanan, ', ')
-               FROM detail_pesanan d
-               JOIN layanan l ON l.id_layanan = d.id_layanan
-              WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
-            (SELECT COALESCE(SUM(d.qty), 0)
-               FROM detail_pesanan d
-              WHERE d.id_pesanan = p.id_pesanan) AS total_qty
-       FROM pesanan p
-       JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-      WHERE p.id_pelanggan = :pel AND p.tanggal_pesan = :tgl
-      ORDER BY p.id_pesanan ASC"
-);
-$stmtGrup->execute(['pel' => $anchor['id_pelanggan'], 'tgl' => $anchor['tanggal_pesan']]);
-$daftarPesanan = $stmtGrup->fetchAll();
+// Semua pesanan dalam 1 kali transaksi (berdasarkan token_nota atau pelanggan + waktu pesan)
+if (!empty($anchor['token_nota'])) {
+    $stmtGrup = $pdo->prepare(
+        "SELECT p.*,
+                pl.nama AS nama_pelanggan,
+                (SELECT string_agg(l.nama_layanan, ', ')
+                   FROM detail_pesanan d
+                   JOIN layanan l ON l.id_layanan = d.id_layanan
+                  WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
+                (SELECT COALESCE(SUM(d.qty), 0)
+                   FROM detail_pesanan d
+                  WHERE d.id_pesanan = p.id_pesanan) AS total_qty
+           FROM pesanan p
+           JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+          WHERE p.token_nota = :token
+          ORDER BY p.id_pesanan ASC"
+    );
+    $stmtGrup->execute(['token' => $anchor['token_nota']]);
+    $daftarPesanan = $stmtGrup->fetchAll();
+} else {
+    $stmtGrup = $pdo->prepare(
+        "SELECT p.*,
+                pl.nama AS nama_pelanggan,
+                (SELECT string_agg(l.nama_layanan, ', ')
+                   FROM detail_pesanan d
+                   JOIN layanan l ON l.id_layanan = d.id_layanan
+                  WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
+                (SELECT COALESCE(SUM(d.qty), 0)
+                   FROM detail_pesanan d
+                  WHERE d.id_pesanan = p.id_pesanan) AS total_qty
+           FROM pesanan p
+           JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+          WHERE p.id_pelanggan = :pel AND p.tanggal_pesan = :tgl
+          ORDER BY p.id_pesanan ASC"
+    );
+    $stmtGrup->execute(['pel' => $anchor['id_pelanggan'], 'tgl' => $anchor['tanggal_pesan']]);
+    $daftarPesanan = $stmtGrup->fetchAll();
+}
 
 if (!$daftarPesanan) {
     header('Location: ' . $base . 'pesanan');
@@ -52,7 +71,7 @@ $stmtRincian = $pdo->prepare(
        FROM detail_pesanan d
        JOIN layanan l ON l.id_layanan = d.id_layanan
       WHERE d.id_pesanan = :id
-      ORDER BY d.id_detail ASC"
+      ORDER BY d.id_detail_pesanan ASC"
 );
 $maxJam = 0;
 foreach ($daftarPesanan as $k => $ps) {
@@ -60,7 +79,7 @@ foreach ($daftarPesanan as $k => $ps) {
         $stmtRincian->execute(['id' => $ps['id_pesanan']]);
         $daftarPesanan[$k]['rincian'] = $stmtRincian->fetchAll();
     } catch (Exception $e) {
-        // fallback bila kolom id_detail tidak ada
+        // fallback bila query rincian gagal
         $stmtAlt = $pdo->prepare(
             "SELECT d.qty, d.harga_satuan, d.catatan, l.nama_layanan
                FROM detail_pesanan d JOIN layanan l ON l.id_layanan = d.id_layanan
@@ -98,7 +117,7 @@ foreach ($daftarPesanan as $ps) {
 // Metode pembayaran (dari transaksi valid pertama)
 $stmtTrx = $pdo->prepare(
     "SELECT * FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'valid'
+      WHERE id_pesanan = :id AND status_transaksi = 'lunas'
       ORDER BY tanggal_bayar DESC LIMIT 1"
 );
 $stmtTrx->execute(['id' => $pesananPertama['id_pesanan']]);
@@ -268,11 +287,18 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="dt-card">
                 <div class="dt-top">
                     <div>
-                        <?php if ($st === 'diambil'): ?>
-                            <span class="dt-pill selesai">Pesanan Selesai</span>
-                        <?php else: ?>
-                            <span class="dt-pill pending">Pending</span>
-                        <?php endif; ?>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                            <?php if ($st === 'diambil'): ?>
+                                <span class="dt-pill selesai">Pesanan Selesai</span>
+                            <?php else: ?>
+                                <span class="dt-pill pending">Pending</span>
+                            <?php endif; ?>
+                            <?php if (count($daftarPesanan) > 1 || strpos($ps['kode_pesanan'], '-') !== false): ?>
+                                <span style="background: #EBF5FF; color: #0085FF; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 9999px; border: 1px solid #BFDBFE;">
+                                    Sub ID: <?php echo e($ps['kode_pesanan']); ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
                         <h1 class="dt-nama"><?php echo e($ps['nama_layanan'] ?: 'Cuci + Setrika'); ?></h1>
                         <p class="dt-meta">
                             <?php echo e($ps['kode_pesanan']); ?> · <?php echo e($ps['nama_pelanggan']); ?> · <?php echo (float) $ps['total_qty']; ?> kg · pesanan dibuat <?php echo $tanggalPesan; ?>
@@ -328,28 +354,29 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="dt-sum">
             <h2 class="dt-sum-title">Ringkasan Pesanan</h2>
 
-            <?php foreach ($daftarPesanan as $n => $ps): ?>
+            <?php if (count($daftarPesanan) > 1): ?>
                 <?php
-                $namaLay = []; $berat = []; $notes = [];
-                foreach ($ps['rincian'] as $r) {
-                    $namaLay[] = $r['nama_layanan'];
-                    $q = (float) $r['qty'];
-                    $berat[] = $q . ' kg × Rp ' . $rpEn($r['harga_satuan']);
-                    if (trim((string) $r['catatan']) !== '') {
-                        $notes[] = trim($r['catatan']);
-                    }
-                }
-                $cepat = ((float) $ps['biaya_tambahan']) > 0;
+                $kodeInduk = preg_replace('/-[0-9]+$/', '', $pesananPertama['kode_pesanan']);
+                $subCodes = implode(', ', array_column($daftarPesanan, 'kode_pesanan'));
                 ?>
-                <?php if ($n > 0): ?><hr class="dt-sep"><?php endif; ?>
-                <div class="dt-row"><span class="k">Pelanggan</span><span class="v"><?php echo e($ps['nama_pelanggan']); ?></span></div>
-                <div class="dt-row"><span class="k">Layanan</span><span class="v"><?php echo e(implode(', ', $namaLay) ?: '-'); ?></span></div>
-                <div class="dt-row"><span class="k">Berat</span><span class="v"><?php echo e(implode(', ', $berat) ?: '-'); ?></span></div>
-                <div class="dt-row"><span class="k">Layanan Cepat</span><span class="v"><?php echo $cepat ? $rpEn($ps['biaya_tambahan']) : '-'; ?></span></div>
-                <div class="dt-row"><span class="k">Catatan</span><span class="v"><?php echo e(implode(', ', $notes)); ?></span></div>
-            <?php endforeach; ?>
+                <div class="dt-row"><span class="k">Nomor Nota Induk</span><span class="v" style="font-weight: 700; color: #0085FF;"><?php echo e($kodeInduk); ?></span></div>
+                <div class="dt-row"><span class="k">Sub Pesanan</span><span class="v"><?php echo e($subCodes); ?></span></div>
+                <hr class="dt-sep">
+            <?php endif; ?>
 
-            <?php if (count($daftarPesanan) > 1): ?><hr class="dt-sep"><?php endif; ?>
+            <div class="dt-row"><span class="k">Pelanggan</span><span class="v"><?php echo e($pesananPertama['nama_pelanggan']); ?></span></div>
+            <div class="dt-row"><span class="k">Layanan</span><span class="v"><?php echo e(implode(', ', $namaLayanan) ?: '-'); ?></span></div>
+            <div class="dt-row"><span class="k">Berat Total</span><span class="v"><?php echo (float) $totalBerat; ?> kg</span></div>
+            <?php
+            $catatanAll = [];
+            foreach ($daftarPesanan as $ps) {
+                if (!empty($ps['catatan'])) $catatanAll[] = trim($ps['catatan']);
+            }
+            if (!empty($catatanAll)):
+            ?>
+                <div class="dt-row"><span class="k">Catatan</span><span class="v"><?php echo e(implode(' | ', array_unique($catatanAll))); ?></span></div>
+            <?php endif; ?>
+            <hr class="dt-sep">
             <div class="dt-row"><span class="k">Pembayaran</span><span class="v"><?php echo e($metodeText ?: '-'); ?></span></div>
             <div class="dt-row"><span class="k">Status Pembayaran</span><span class="v"><?php echo $semuaLunas ? 'Lunas' : 'Belum Lunas'; ?></span></div>
             <div class="dt-row"><span class="k">Pesanan Siap</span><span class="v"><?php echo e($pesananSiap); ?></span></div>

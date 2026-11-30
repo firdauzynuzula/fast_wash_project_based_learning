@@ -49,7 +49,7 @@ $riwayatList = $stmtRiwayat->fetchAll();
 // Ambil data transaksi bayar jika ada
 $stmtTrx = $pdo->prepare(
     "SELECT * FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'valid'
+      WHERE id_pesanan = :id AND status_transaksi = 'lunas'
       ORDER BY tanggal_bayar DESC LIMIT 1"
 );
 $stmtTrx->execute(['id' => $id]);

@@ -31,7 +31,7 @@ $sql = "
       LEFT JOIN LATERAL (
           SELECT x.jenis_pembayaran, x.tanggal_bayar
             FROM riwayat_transaksi x
-           WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'valid'
+           WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'lunas'
            ORDER BY x.tanggal_bayar DESC
            LIMIT 1
       ) t ON true
