@@ -10,7 +10,7 @@ INSERT INTO layanan (nama_layanan, harga, satuan, durasi_jam, is_active) VALUES
     ('Cuci + Setrika', 15000.00, 'kg', 48, true),
     ('Cuci Kering',    12000.00, 'kg', 24, true),
     ('Setrika',         8000.00, 'kg', 24, true)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (nama_layanan) DO NOTHING;
 
 -- 2. SEED PEMILIK (OWNER)
 INSERT INTO pemilik (nama, no_telepon, email) VALUES
@@ -163,22 +163,22 @@ FROM pesanan p WHERE p.status = 'diambil';
 -- 9. SEED RIWAYAT TRANSAKSI PEMBAYARAN (VALID)
 -- Transaksi QRIS untuk #FW24043 (Rp 60.000)
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = '#FW24043';
 
 -- Transaksi Tunai untuk #FW-232
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '1 hour', p.total_harga, 'tunai', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '1 hour', p.total_harga, 'tunai', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = 'FW-232';
 
 -- Transaksi Transfer untuk #FW-231
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '2 hours', p.total_harga, 'transfer', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '2 hours', p.total_harga, 'transfer', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = 'FW-231';
 
 -- Transaksi QRIS untuk #FW-230
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = 'FW-230';
 
 -- 10. SEED ABSENSI KARYAWAN

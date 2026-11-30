@@ -12,14 +12,17 @@ SELECT
     (SELECT COUNT(*) FROM pesanan WHERE tanggal_pesan::DATE = CURRENT_DATE)        AS total_pesanan_hari_ini,
     (SELECT COUNT(*) FROM pesanan WHERE tanggal_pesan::DATE = CURRENT_DATE - 1)    AS total_pesanan_kemarin,
     (SELECT COALESCE(SUM(jumlah_bayar), 0) FROM riwayat_transaksi
-      WHERE status_transaksi = 'valid' AND tanggal_bayar::DATE = CURRENT_DATE)     AS pendapatan_hari_ini,
+      WHERE status_transaksi = 'lunas' AND tanggal_bayar::DATE = CURRENT_DATE)     AS pendapatan_hari_ini,
     (SELECT COALESCE(SUM(jumlah_bayar), 0) FROM riwayat_transaksi
-      WHERE status_transaksi = 'valid' AND tanggal_bayar::DATE = CURRENT_DATE - 1) AS pendapatan_kemarin,
+      WHERE status_transaksi = 'lunas' AND tanggal_bayar::DATE = CURRENT_DATE - 1) AS pendapatan_kemarin,
     (SELECT COUNT(DISTINCT id_pelanggan) FROM pesanan
       WHERE tanggal_pesan >= NOW() - INTERVAL '30 days')                           AS pelanggan_aktif,
     (SELECT COUNT(*) FROM pelanggan
       WHERE tanggal_daftar >= DATE_TRUNC('week', NOW()))                           AS pelanggan_baru_minggu_ini,
-    (SELECT COUNT(*) FROM pesanan WHERE status = 'selesai')                        AS siap_diambil;
+    (SELECT COUNT(*) FROM pesanan WHERE status = 'selesai')                        AS siap_diambil,
+    (SELECT COUNT(*) FROM pesanan
+      WHERE status = 'selesai'
+        AND COALESCE(estimasi_selesai, waktu_selesai)::TIME <= TIME '17:00:00')    AS siap_diambil_sebelum_17;
 
 -- =====================================================================
 -- 2. VIEW DASBOR: GRAFIK PENDAPATAN 7 HARI TERAKHIR
@@ -30,7 +33,7 @@ SELECT d::DATE AS tanggal,
        COALESCE(SUM(t.jumlah_bayar), 0) AS pendapatan
   FROM GENERATE_SERIES(CURRENT_DATE - 6, CURRENT_DATE, INTERVAL '1 day') d
   LEFT JOIN riwayat_transaksi t
-         ON t.status_transaksi = 'valid' AND t.tanggal_bayar::DATE = d::DATE
+         ON t.status_transaksi = 'lunas' AND t.tanggal_bayar::DATE = d::DATE
  GROUP BY d
  ORDER BY d;
 
@@ -88,7 +91,7 @@ SELECT pl.id_pelanggan,
           FROM riwayat_transaksi t
           JOIN pesanan p ON p.id_pesanan = t.id_pesanan
          WHERE p.id_pelanggan = pl.id_pelanggan
-           AND t.status_transaksi = 'valid')      AS total_pengeluaran
+           AND t.status_transaksi = 'lunas')      AS total_pengeluaran
   FROM pelanggan pl;
 
 CREATE OR REPLACE VIEW v_statistik_pelanggan AS
@@ -128,7 +131,7 @@ SELECT p.id_pesanan,
   LEFT JOIN LATERAL (
         SELECT jenis_pembayaran, tanggal_bayar
           FROM riwayat_transaksi x
-         WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'valid'
+         WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'lunas'
          ORDER BY x.tanggal_bayar DESC, x.id_transaksi DESC
          LIMIT 1) t ON TRUE;
 
@@ -151,18 +154,17 @@ SELECT d.id_detail_pesanan,
 CREATE OR REPLACE VIEW v_log_aktifitas AS
 SELECT l.id_log,
        l.waktu,
-       COALESCE(pl.nama, k.nama, o.nama) AS nama_pengguna,
+       COALESCE(pl.nama, k.nama, o.nama, 'Sistem') AS nama_pengguna,
        u.role,
+       l.kategori,
        l.aksi,
        l.deskripsi,
-       l.id_pesanan,
-       p.kode_pesanan
+       l.ip_address
   FROM log_aktifitas l
   JOIN pengguna u        ON u.id_pengguna  = l.id_pengguna
   LEFT JOIN pelanggan pl ON pl.id_pelanggan = u.id_pelanggan
   LEFT JOIN karyawan k   ON k.id_karyawan   = u.id_karyawan
   LEFT JOIN pemilik o    ON o.id_pemilik    = u.id_pemilik
-  LEFT JOIN pesanan p    ON p.id_pesanan    = l.id_pesanan
  ORDER BY l.waktu DESC;
 
 -- =====================================================================
@@ -173,7 +175,7 @@ SELECT tanggal_bayar::DATE  AS tanggal,
        COUNT(*)             AS jumlah_transaksi,
        SUM(jumlah_bayar)    AS total_pendapatan
   FROM riwayat_transaksi
- WHERE status_transaksi = 'valid'
+ WHERE status_transaksi = 'lunas'
  GROUP BY tanggal_bayar::DATE
  ORDER BY tanggal DESC;
 

@@ -64,16 +64,16 @@ CREATE TABLE IF NOT EXISTS riwayat_transaksi (
     tanggal_bayar       TIMESTAMP     NOT NULL DEFAULT NOW(),
     jumlah_bayar        NUMERIC(12,2) NOT NULL CHECK (jumlah_bayar > 0),
     jenis_pembayaran    VARCHAR(20)   NOT NULL,
-    status_transaksi    VARCHAR(10)   NOT NULL DEFAULT 'valid',
+    status_transaksi    VARCHAR(20)   NOT NULL DEFAULT 'lunas',
     CONSTRAINT chk_transaksi_jenis
         CHECK (jenis_pembayaran IN ('tunai', 'qris', 'transfer')),
     CONSTRAINT chk_transaksi_status
-        CHECK (status_transaksi IN ('valid', 'void'))
+        CHECK (status_transaksi IN ('lunas', 'belum_lunas'))
 );
 
 COMMENT ON TABLE riwayat_transaksi IS 'Pencatatan pembayaran transaksi bersifat Append-Only. Koreksi hanya melalui mekanisme Void';
 COMMENT ON COLUMN riwayat_transaksi.jenis_pembayaran IS 'Metode pembayaran di UI: tunai, qris, transfer';
-COMMENT ON COLUMN riwayat_transaksi.status_transaksi IS 'valid = sah/tercatat kas, void = dibatalkan resmi';
+COMMENT ON COLUMN riwayat_transaksi.status_transaksi IS 'lunas = sah/tercatat kas, belum_lunas = dibatalkan/void';
 
 ROLLBACK;
 

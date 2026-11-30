@@ -163,22 +163,22 @@ FROM pesanan p WHERE p.status = 'diambil';
 -- 9. SEED RIWAYAT TRANSAKSI PEMBAYARAN (VALID)
 -- Transaksi QRIS untuk #FW24043 (Rp 60.000)
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = '#FW24043';
 
 -- Transaksi Tunai untuk #FW-232
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '1 hour', p.total_harga, 'tunai', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '1 hour', p.total_harga, 'tunai', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = 'FW-232';
 
 -- Transaksi Transfer untuk #FW-231
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '2 hours', p.total_harga, 'transfer', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan + INTERVAL '2 hours', p.total_harga, 'transfer', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = 'FW-231';
 
 -- Transaksi QRIS untuk #FW-230
 INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi)
-SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'valid'
+SELECT p.id_karyawan, p.id_pesanan, p.tanggal_pesan, p.total_harga, 'qris', 'lunas'
 FROM pesanan p WHERE p.kode_pesanan = 'FW-230';
 
 -- 10. SEED ABSENSI KARYAWAN
@@ -193,14 +193,14 @@ FROM karyawan WHERE no_telepon = '081234567802'
 ON CONFLICT (id_karyawan, tanggal) DO NOTHING;
 
 -- 11. SEED LOG AKTIFITAS
-INSERT INTO log_aktifitas (id_pengguna, id_pesanan, waktu, aksi, deskripsi)
-SELECT u.id_pengguna, p.id_pesanan, p.tanggal_pesan, 'BUAT_PESANAN', 'Pesanan baru ' || p.kode_pesanan || ' dibuat oleh petugas'
+INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+SELECT u.id_pengguna, p.tanggal_pesan, 'Status Pesanan', 'BUAT_PESANAN', 'Pesanan baru ' || p.kode_pesanan || ' dibuat oleh petugas', '127.0.0.1'
 FROM pengguna u, pesanan p
 WHERE u.role = 'karyawan' AND p.kode_pesanan = '#FW24043'
 LIMIT 1;
 
-INSERT INTO log_aktifitas (id_pengguna, id_pesanan, waktu, aksi, deskripsi)
-SELECT u.id_pengguna, p.id_pesanan, NOW(), 'PEMBAYARAN', 'Pembayaran QRIS lunas diterima untuk nota ' || p.kode_pesanan
+INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+SELECT u.id_pengguna, NOW(), 'Transaksi', 'PEMBAYARAN', 'Pembayaran QRIS lunas diterima untuk nota ' || p.kode_pesanan, '127.0.0.1'
 FROM pengguna u, pesanan p
 WHERE u.role = 'karyawan' AND p.kode_pesanan = '#FW24043'
 LIMIT 1;

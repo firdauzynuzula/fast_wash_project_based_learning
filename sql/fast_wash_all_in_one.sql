@@ -179,16 +179,16 @@ CREATE TABLE IF NOT EXISTS riwayat_transaksi (
     tanggal_bayar       TIMESTAMP     NOT NULL DEFAULT NOW(),
     jumlah_bayar        NUMERIC(12,2) NOT NULL CHECK (jumlah_bayar > 0),
     jenis_pembayaran    VARCHAR(20)   NOT NULL,
-    status_transaksi    VARCHAR(10)   NOT NULL DEFAULT 'valid',
+    status_transaksi    VARCHAR(20)   NOT NULL DEFAULT 'lunas',
     CONSTRAINT chk_transaksi_jenis
         CHECK (jenis_pembayaran IN ('tunai', 'qris', 'transfer')),
     CONSTRAINT chk_transaksi_status
-        CHECK (status_transaksi IN ('valid', 'void'))
+        CHECK (status_transaksi IN ('lunas', 'belum_lunas'))
 );
 
 COMMENT ON TABLE riwayat_transaksi IS 'Pencatatan pembayaran transaksi bersifat Append-Only. Koreksi hanya melalui mekanisme Void';
 COMMENT ON COLUMN riwayat_transaksi.jenis_pembayaran IS 'Metode pembayaran di UI: tunai, qris, transfer';
-COMMENT ON COLUMN riwayat_transaksi.status_transaksi IS 'valid = sah/tercatat kas, void = dibatalkan resmi';
+COMMENT ON COLUMN riwayat_transaksi.status_transaksi IS 'lunas = sah/tercatat kas, belum_lunas = dibatalkan/void';
 -- =====================================================================
 -- FAST WASH - 04_ABSENSI_DAN_LOG.SQL
 -- Entitas SDM & Audit Trail: Absensi Karyawan, Log Aktifitas
@@ -214,10 +214,11 @@ COMMENT ON TABLE absensi IS 'Rekapitulasi kehadiran harian karyawan (check-in / 
 CREATE TABLE IF NOT EXISTS log_aktifitas (
     id_log          SERIAL PRIMARY KEY,
     id_pengguna     INTEGER      NOT NULL REFERENCES pengguna (id_pengguna),
-    id_pesanan      INTEGER      REFERENCES pesanan (id_pesanan),
     waktu           TIMESTAMP    NOT NULL DEFAULT NOW(),
+    kategori        VARCHAR(50)  NOT NULL DEFAULT 'Operasional',
     aksi            VARCHAR(50)  NOT NULL,
-    deskripsi       TEXT         NOT NULL
+    deskripsi       TEXT         NOT NULL,
+    ip_address      VARCHAR(45)  NOT NULL DEFAULT '127.0.0.1'
 );
 
 COMMENT ON TABLE log_aktifitas IS 'Audit trail jejak aktivitas pengguna sistem (immutable / tidak dapat diubah)';
@@ -245,7 +246,8 @@ CREATE INDEX IF NOT EXISTS idx_transaksi_pesanan        ON riwayat_transaksi (id
 CREATE INDEX IF NOT EXISTS idx_transaksi_tanggal_bayar  ON riwayat_transaksi (tanggal_bayar);
 CREATE INDEX IF NOT EXISTS idx_log_waktu                ON log_aktifitas (waktu DESC);
 CREATE INDEX IF NOT EXISTS idx_log_pengguna             ON log_aktifitas (id_pengguna);
-CREATE INDEX IF NOT EXISTS idx_log_pesanan              ON log_aktifitas (id_pesanan);
+CREATE INDEX IF NOT EXISTS idx_log_kategori             ON log_aktifitas (kategori);
+CREATE INDEX IF NOT EXISTS idx_log_aksi                 ON log_aktifitas (aksi);
 
 -- =====================================================================
 -- 2. FUNGSI HITUNG STATUS BAYAR DARI TRANSAKSI VALID
@@ -259,7 +261,7 @@ RETURNS VARCHAR AS $$
            END
       FROM (SELECT COALESCE(SUM(jumlah_bayar), 0) AS bayar
               FROM riwayat_transaksi
-             WHERE id_pesanan = p_id_pesanan AND status_transaksi = 'valid') s;
+             WHERE id_pesanan = p_id_pesanan AND status_transaksi = 'lunas') s;
 $$ LANGUAGE sql STABLE;
 
 -- =====================================================================
@@ -352,10 +354,7 @@ BEGIN
     IF (NEW.id_pesanan, NEW.id_karyawan, NEW.tanggal_bayar, NEW.jumlah_bayar, NEW.jenis_pembayaran)
        IS DISTINCT FROM
        (OLD.id_pesanan, OLD.id_karyawan, OLD.tanggal_bayar, OLD.jumlah_bayar, OLD.jenis_pembayaran) THEN
-        RAISE EXCEPTION 'Data transaksi pembayaran tidak boleh diubah langsung demi integritas pembukuan kas. Gunakan mekanisme status void untuk pembatalan.';
-    END IF;
-    IF OLD.status_transaksi = 'void' AND NEW.status_transaksi = 'valid' THEN
-        RAISE EXCEPTION 'Transaksi yang sudah berstatus void tidak dapat diaktifkan kembali.';
+        RAISE EXCEPTION 'Data transaksi pembayaran tidak boleh diubah langsung demi integritas pembukuan kas.';
     END IF;
     RETURN NEW;
 END;
@@ -404,14 +403,17 @@ SELECT
     (SELECT COUNT(*) FROM pesanan WHERE tanggal_pesan::DATE = CURRENT_DATE)        AS total_pesanan_hari_ini,
     (SELECT COUNT(*) FROM pesanan WHERE tanggal_pesan::DATE = CURRENT_DATE - 1)    AS total_pesanan_kemarin,
     (SELECT COALESCE(SUM(jumlah_bayar), 0) FROM riwayat_transaksi
-      WHERE status_transaksi = 'valid' AND tanggal_bayar::DATE = CURRENT_DATE)     AS pendapatan_hari_ini,
+      WHERE status_transaksi = 'lunas' AND tanggal_bayar::DATE = CURRENT_DATE)     AS pendapatan_hari_ini,
     (SELECT COALESCE(SUM(jumlah_bayar), 0) FROM riwayat_transaksi
-      WHERE status_transaksi = 'valid' AND tanggal_bayar::DATE = CURRENT_DATE - 1) AS pendapatan_kemarin,
+      WHERE status_transaksi = 'lunas' AND tanggal_bayar::DATE = CURRENT_DATE - 1) AS pendapatan_kemarin,
     (SELECT COUNT(DISTINCT id_pelanggan) FROM pesanan
       WHERE tanggal_pesan >= NOW() - INTERVAL '30 days')                           AS pelanggan_aktif,
     (SELECT COUNT(*) FROM pelanggan
       WHERE tanggal_daftar >= DATE_TRUNC('week', NOW()))                           AS pelanggan_baru_minggu_ini,
-    (SELECT COUNT(*) FROM pesanan WHERE status = 'selesai')                        AS siap_diambil;
+    (SELECT COUNT(*) FROM pesanan WHERE status = 'selesai')                        AS siap_diambil,
+    (SELECT COUNT(*) FROM pesanan
+      WHERE status = 'selesai'
+        AND COALESCE(estimasi_selesai, waktu_selesai)::TIME <= TIME '17:00:00')    AS siap_diambil_sebelum_17;
 
 -- =====================================================================
 -- 2. VIEW DASBOR: GRAFIK PENDAPATAN 7 HARI TERAKHIR
@@ -422,7 +424,7 @@ SELECT d::DATE AS tanggal,
        COALESCE(SUM(t.jumlah_bayar), 0) AS pendapatan
   FROM GENERATE_SERIES(CURRENT_DATE - 6, CURRENT_DATE, INTERVAL '1 day') d
   LEFT JOIN riwayat_transaksi t
-         ON t.status_transaksi = 'valid' AND t.tanggal_bayar::DATE = d::DATE
+         ON t.status_transaksi = 'lunas' AND t.tanggal_bayar::DATE = d::DATE
  GROUP BY d
  ORDER BY d;
 
@@ -480,7 +482,7 @@ SELECT pl.id_pelanggan,
           FROM riwayat_transaksi t
           JOIN pesanan p ON p.id_pesanan = t.id_pesanan
          WHERE p.id_pelanggan = pl.id_pelanggan
-           AND t.status_transaksi = 'valid')      AS total_pengeluaran
+           AND t.status_transaksi = 'lunas')      AS total_pengeluaran
   FROM pelanggan pl;
 
 CREATE OR REPLACE VIEW v_statistik_pelanggan AS
@@ -520,7 +522,7 @@ SELECT p.id_pesanan,
   LEFT JOIN LATERAL (
         SELECT jenis_pembayaran, tanggal_bayar
           FROM riwayat_transaksi x
-         WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'valid'
+         WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'lunas'
          ORDER BY x.tanggal_bayar DESC, x.id_transaksi DESC
          LIMIT 1) t ON TRUE;
 
@@ -543,18 +545,17 @@ SELECT d.id_detail_pesanan,
 CREATE OR REPLACE VIEW v_log_aktifitas AS
 SELECT l.id_log,
        l.waktu,
-       COALESCE(pl.nama, k.nama, o.nama) AS nama_pengguna,
+       COALESCE(pl.nama, k.nama, o.nama, 'Sistem') AS nama_pengguna,
        u.role,
+       l.kategori,
        l.aksi,
        l.deskripsi,
-       l.id_pesanan,
-       p.kode_pesanan
+       l.ip_address
   FROM log_aktifitas l
   JOIN pengguna u        ON u.id_pengguna  = l.id_pengguna
   LEFT JOIN pelanggan pl ON pl.id_pelanggan = u.id_pelanggan
   LEFT JOIN karyawan k   ON k.id_karyawan   = u.id_karyawan
   LEFT JOIN pemilik o    ON o.id_pemilik    = u.id_pemilik
-  LEFT JOIN pesanan p    ON p.id_pesanan    = l.id_pesanan
  ORDER BY l.waktu DESC;
 
 -- =====================================================================
@@ -565,7 +566,7 @@ SELECT tanggal_bayar::DATE  AS tanggal,
        COUNT(*)             AS jumlah_transaksi,
        SUM(jumlah_bayar)    AS total_pendapatan
   FROM riwayat_transaksi
- WHERE status_transaksi = 'valid'
+ WHERE status_transaksi = 'lunas'
  GROUP BY tanggal_bayar::DATE
  ORDER BY tanggal DESC;
 
@@ -794,14 +795,14 @@ FROM karyawan WHERE no_telepon = '081234567802'
 ON CONFLICT (id_karyawan, tanggal) DO NOTHING;
 
 -- 11. SEED LOG AKTIFITAS
-INSERT INTO log_aktifitas (id_pengguna, id_pesanan, waktu, aksi, deskripsi)
-SELECT u.id_pengguna, p.id_pesanan, p.tanggal_pesan, 'BUAT_PESANAN', 'Pesanan baru ' || p.kode_pesanan || ' dibuat oleh petugas'
+INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+SELECT u.id_pengguna, p.tanggal_pesan, 'Status Pesanan', 'BUAT_PESANAN', 'Pesanan baru ' || p.kode_pesanan || ' dibuat oleh petugas', '127.0.0.1'
 FROM pengguna u, pesanan p
 WHERE u.role = 'karyawan' AND p.kode_pesanan = '#FW24043'
 LIMIT 1;
 
-INSERT INTO log_aktifitas (id_pengguna, id_pesanan, waktu, aksi, deskripsi)
-SELECT u.id_pengguna, p.id_pesanan, NOW(), 'PEMBAYARAN', 'Pembayaran QRIS lunas diterima untuk nota ' || p.kode_pesanan
+INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+SELECT u.id_pengguna, NOW(), 'Transaksi', 'PEMBAYARAN', 'Pembayaran QRIS lunas diterima untuk nota ' || p.kode_pesanan, '127.0.0.1'
 FROM pengguna u, pesanan p
 WHERE u.role = 'karyawan' AND p.kode_pesanan = '#FW24043'
 LIMIT 1;
