@@ -455,12 +455,12 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
 const cfCustomers = <?= json_encode($pelanggan, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 let cfPage = 1;
-const cfPerPage = 6;
+const cfPerPage = 5;
 const cfMoney = n => 'Rp ' + Number(n).toLocaleString('id-ID');
 const cfEsc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cfFiltered() {
     const q = document.getElementById('cfSearch').value.toLowerCase().trim();
-    let rows = cfCustomers.filter(c => (c.nama + ' ' + c.wa).toLowerCase().includes(q));
+    let rows = cfCustomers.filter(c => (c.nama + ' ' + c.no_telepon).toLowerCase().includes(q));
     const order = document.getElementById('cfOrder').value;
     const spend = document.getElementById('cfSpend').value;
     if (order) rows.sort((a,b) => order === 'desc' ? b.pesanan-a.pesanan : a.pesanan-b.pesanan);
