@@ -55,3 +55,43 @@ select {
   -moz-appearance: none;
   appearance: none;
 }
+
+/* Tata letak khusus cetak (PDF / Print Browser) */
+@media print {
+    aside,
+    header,
+    nav,
+    button,
+    form,
+    #sidebar,
+    .no-print {
+        display: none !important;
+    }
+
+    body {
+        background-color: #ffffff !important;
+        overflow: visible !important;
+        height: auto !important;
+        color: #0f172a !important;
+    }
+
+    .h-screen,
+    .overflow-hidden {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    main,
+    .flex-1 {
+        margin-left: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    .print-break-inside-avoid {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+}
