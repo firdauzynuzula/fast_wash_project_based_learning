@@ -78,6 +78,13 @@ try {
         'status'      => $statusTujuan,
     ]);
 
+    catat_log_aktifitas(
+        $pdo,
+        'Status Pesanan',
+        'UPDATE_STATUS',
+        "Memperbarui status pesanan {$pesanan['kode_pesanan']} dari " . ucfirst($statusSaatIni) . ' menjadi ' . ucfirst($statusTujuan)
+    );
+
     $pdo->commit();
 
     $labelStatus = ucfirst($statusTujuan);

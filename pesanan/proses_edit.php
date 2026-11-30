@@ -104,6 +104,13 @@ try {
         'status'      => $statusBerikut,
     ]);
 
+    catat_log_aktifitas(
+        $pdo,
+        'Status Pesanan',
+        'UPDATE_STATUS',
+        "Memperbarui status pesanan {$pesanan['kode_pesanan']} dari " . ucfirst($statusSekarang) . ' menjadi ' . ucfirst($statusBerikut)
+    );
+
     $pdo->commit();
 
     kembaliDetail($idPesanan, 'flash_sukses', 'Status pesanan berhasil diubah menjadi ' . ucfirst($statusBerikut) . '.');

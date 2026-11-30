@@ -102,6 +102,13 @@ try {
         'status'      => $statusSebelum,
     ]);
 
+    catat_log_aktifitas(
+        $pdo,
+        'Status Pesanan',
+        'UNDO_STATUS',
+        "Mengembalikan status pesanan {$pesanan['kode_pesanan']} dari " . ucfirst($statusSekarang) . ' ke ' . ucfirst($statusSebelum)
+    );
+
     $pdo->commit();
 
     kembaliDetail($idPesanan, 'flash_sukses', 'Status dikembalikan ke ' . ucfirst($statusSebelum) . '.');
