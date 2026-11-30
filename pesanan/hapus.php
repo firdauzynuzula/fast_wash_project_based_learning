@@ -31,6 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmtDelete = $pdo->prepare("DELETE FROM pesanan WHERE id_pesanan = :id");
     $stmtDelete->execute(['id' => $id]);
 
+    catat_log_aktifitas(
+        $pdo,
+        'Status Pesanan',
+        'HAPUS_PESANAN',
+        "Menghapus pesanan {$pesanan['kode_pesanan']} atas nama pelanggan {$pesanan['nama_pelanggan']}"
+    );
+
     $_SESSION['flash_sukses'] = "Pesanan {$pesanan['kode_pesanan']} berhasil dihapus.";
     header('Location: ' . $base . 'pesanan');
     exit;

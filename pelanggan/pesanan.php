@@ -67,7 +67,9 @@ function normalisasiStatus(?string $st): string
 }
 
 $kodeUtama = $pesananList ? $pesananList[0]['kode_pesanan'] : 'Tidak Ditemukan';
-$pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeUtama : 'Nota Tidak Ditemukan');
+$isMulti   = count($pesananList) > 1;
+$kodeInduk = $isMulti ? preg_replace('/-[0-9]+$/', '', $kodeUtama) : $kodeUtama;
+$pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Tidak Ditemukan');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -111,7 +113,7 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeUtama : 'Nota Ti
                 <!-- Header Breadcrumb -->
                 <div class="flex items-center justify-between pt-5 pb-2 px-1">
                     <nav aria-label="Breadcrumb" class="flex items-center space-x-1.5 text-[15px] font-semibold">
-                        <span class="text-slate-700 font-bold">Pesanan <?php echo e($kodeUtama); ?></span>
+                        <span class="text-slate-700 font-bold">Pesanan <?php echo e($kodeInduk); ?></span>
                     </nav>
                 </div>
 
@@ -137,18 +139,25 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeUtama : 'Nota Ti
                         <!-- Header Kartu -->
                         <div class="flex items-start justify-between">
                             <div>
-                                <!-- Badge Status Bayar -->
-                                <span class="inline-block px-3 py-1 rounded-full text-[11px] font-semibold mb-2 border <?php
-                                    echo ($statusBayar === 'lunas')
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100/80'
-                                        : (($statusBayar === 'sebagian')
-                                            ? 'bg-sky-50 text-sky-700 border-sky-100/80'
-                                            : 'bg-[#fff4e5] text-[#d97706] border-amber-100/80');
-                                ?>" data-badge-bayar="<?php echo e($p['kode_pesanan']); ?>">
-                                    <?php
-                                    echo ($statusBayar === 'lunas') ? 'Lunas' : (($statusBayar === 'sebagian') ? 'Sebagian' : 'Belum Lunas');
-                                    ?>
-                                </span>
+                                <div class="flex items-center gap-1.5 mb-2">
+                                    <!-- Badge Status Bayar -->
+                                    <span class="inline-block px-3 py-1 rounded-full text-[11px] font-semibold border <?php
+                                        echo ($statusBayar === 'lunas')
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-100/80'
+                                            : (($statusBayar === 'sebagian')
+                                                ? 'bg-sky-50 text-sky-700 border-sky-100/80'
+                                                : 'bg-[#fff4e5] text-[#d97706] border-amber-100/80');
+                                    ?>" data-badge-bayar="<?php echo e($p['kode_pesanan']); ?>">
+                                        <?php
+                                        echo ($statusBayar === 'lunas') ? 'Lunas' : (($statusBayar === 'sebagian') ? 'Sebagian' : 'Belum Lunas');
+                                        ?>
+                                    </span>
+                                    <?php if ($isMulti || strpos($p['kode_pesanan'], '-') !== false): ?>
+                                        <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-brand-600 border border-blue-200">
+                                            Sub ID: <?php echo e($p['kode_pesanan']); ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
                                 <h2 class="text-lg font-bold text-slate-900 tracking-tight"><?php echo e($namaLayanan); ?></h2>
                                 <p class="text-[11.5px] text-slate-400 mt-0.5 leading-snug">
                                     <?php echo e($p['kode_pesanan']); ?> · <?php echo e($p['nama_pelanggan']); ?> · <?php echo (float) $totalQty; ?> <?php echo e($satuan); ?> · pesanan dibuat <?php echo formatTanggalIndo($p['tanggal_masuk']); ?>
@@ -329,16 +338,26 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeUtama : 'Nota Ti
                     <div class="flex items-center justify-between">
                         <h2 class="text-base font-bold text-slate-900 tracking-tight">Ringkasan Pesanan</h2>
                         <span class="text-xs font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-100">
-                            <?php echo e($kodeUtama); ?>
-
+                            <?php echo e($kodeInduk); ?>
                         </span>
                     </div>
 
                     <dl class="space-y-3 text-[13.5px]">
-                        <div class="flex justify-between items-center">
-                            <dt class="text-slate-400 font-normal">Nomor Nota</dt>
-                            <dd class="text-slate-900 font-semibold text-right"><?php echo e($listKode); ?></dd>
-                        </div>
+                        <?php if ($isMulti): ?>
+                            <div class="flex justify-between items-center">
+                                <dt class="text-slate-400 font-normal">Nomor Nota Induk</dt>
+                                <dd class="text-slate-900 font-semibold text-right"><?php echo e($kodeInduk); ?></dd>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <dt class="text-slate-400 font-normal">Sub Pesanan</dt>
+                                <dd class="text-brand-600 font-semibold text-right"><?php echo e($listKode); ?></dd>
+                            </div>
+                        <?php else: ?>
+                            <div class="flex justify-between items-center">
+                                <dt class="text-slate-400 font-normal">Nomor Nota</dt>
+                                <dd class="text-slate-900 font-semibold text-right"><?php echo e($listKode); ?></dd>
+                            </div>
+                        <?php endif; ?>
                         <div class="flex justify-between items-center">
                             <dt class="text-slate-400 font-normal">Pelanggan</dt>
                             <dd class="text-slate-900 font-semibold"><?php echo e($namaPelanggan); ?></dd>

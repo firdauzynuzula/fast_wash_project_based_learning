@@ -170,7 +170,7 @@ try {
             INSERT INTO riwayat_transaksi (
                 id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi
             ) VALUES (
-                :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'valid'
+                :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'lunas'
             )
         ");
         $stmtTrx->execute([

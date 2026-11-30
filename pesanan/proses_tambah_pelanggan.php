@@ -39,6 +39,13 @@ try {
     $stmt->execute(['nama' => $nama, 'telp' => $telepon]);
     $id = (int) $stmt->fetchColumn();
 
+    catat_log_aktifitas(
+        $pdo,
+        'Operasional',
+        'TAMBAH_PELANGGAN',
+        "Mendaftarkan pelanggan baru {$nama} ({$telepon})"
+    );
+
     jsonKeluar([
         'ok'   => true,
         'id'   => $id,
