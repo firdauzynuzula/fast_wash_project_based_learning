@@ -1,0 +1,66 @@
+#!/bin/sh
+# ==============================================================================
+# FAST WASH PRE-PUSH HOOK
+# Memvalidasi:
+# 1. Larangan mutlak push branch cadangan lokal sementara (wip/*)
+# 2. Larangan push langsung ke branch terproteksi (master, staging, production)
+#    kecuali developer menyetel ALLOW_DIRECT_PROTECTED_PUSH=1
+# ==============================================================================
+
+set -e
+
+remote_name="$1"
+remote_url="$2"
+
+zero="0000000000000000000000000000000000000000"
+
+while read local_ref local_sha remote_ref remote_sha; do
+  # Jika menghapus branch di remote, lewati pemeriksaan
+  if [ "$local_sha" = "$zero" ] || [ "$local_ref" = "(delete)" ]; then
+    continue
+  fi
+
+  # Ekstrak nama branch sederhana
+  local_branch="${local_ref#refs/heads/}"
+  remote_branch="${remote_ref#refs/heads/}"
+
+  # 1. Larangan mutlak push branch wip/*
+  case "$local_branch" in
+    wip/*|wip)
+      echo "============================================================"
+      echo " [DITOLAK] DILARANG PUSH BRANCH SAFETY SNAPSHOT (wip/*)"
+      echo "============================================================"
+      echo "Branch '$local_branch' adalah branch cadangan lokal sementara."
+      echo "Fast Wash melarang keras pengiriman branch WIP ke remote GitHub."
+      echo ""
+      echo "Pindahkan perubahan ke branch fitur bersih (add/*, update/*, delete/*)"
+      echo "sebelum melakukan push."
+      echo "============================================================"
+      exit 1
+      ;;
+  esac
+
+  # 2. Larangan push langsung ke branch terproteksi (melindungi auto-deploy Coolify & master)
+  case "$remote_branch" in
+    master|staging|production)
+      if [ -z "$ALLOW_DIRECT_PROTECTED_PUSH" ]; then
+        echo "============================================================"
+        echo " [DITOLAK] PUSH LANGSUNG KE BRANCH TERPROTEKSI: '$remote_branch'"
+        echo "============================================================"
+        echo "Push langsung ke '$remote_branch' diblokir untuk menjaga integrasi"
+        echo "dan mencegah auto-deploy tidak sengaja pada Coolify (staging/prod)."
+        echo ""
+        echo "Alur resmi Fast Wash:"
+        echo "  1. Push branch fitur Anda: git push origin <add|update|delete>/<fitur>"
+        echo "  2. Buat Pull Request (PR) ke '$remote_branch' di GitHub"
+        echo ""
+        echo "Bypass darurat (hanya untuk maintainer berwenang):"
+        echo "  ALLOW_DIRECT_PROTECTED_PUSH=1 git push $remote_name $local_branch:$remote_branch"
+        echo "============================================================"
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+exit 0

@@ -1,0 +1,96 @@
+#!/bin/sh
+# ==============================================================================
+# FAST WASH COMMIT-MSG HOOK
+# Memvalidasi format subjek pesan commit:
+# - Wajib menggunakan keyword: add, update, atau delete (huruf kecil)
+# - Scope opsional dalam tanda kurung kebab-case: (scope)
+# - Subjek deskripsi 3 s/d 72 karakter
+# - Tidak boleh diakhiri tanda titik (.)
+# - Mengecualikan pesan sistem otomatis: Merge, Revert, fixup!, squash!
+# ==============================================================================
+
+set -e
+
+msg_file="$1"
+if [ ! -f "$msg_file" ]; then
+  exit 0
+fi
+
+# Ambil baris pertama yang bukan baris komentar (#)
+subject=$(grep -v '^#' "$msg_file" | head -n 1 || true)
+
+# Jika pesan kosong, biarkan git menanganinya
+if [ -z "$subject" ]; then
+  exit 0
+fi
+
+# Pengecualian untuk pesan otomatis git
+case "$subject" in
+  Merge\ *|Revert\ *|fixup\!\ *|squash\!\ *)
+    exit 0
+    ;;
+esac
+
+# 1. Cek apakah diakhiri tanda titik (.)
+case "$subject" in
+  *.)
+    echo "============================================================"
+    echo " [DITOLAK] SUBJEK COMMIT TIDAK BOLEH DIAKHIRI TITIK"
+    echo "============================================================"
+    echo "Subjek pesan commit Anda:"
+    echo "  \"$subject\""
+    echo ""
+    echo "Hapus tanda titik (.) di akhir baris subjek."
+    echo "============================================================"
+    exit 1
+    ;;
+esac
+
+# 2. Cek apakah memakai keyword feat/fix/refactor/chore yang dilarang
+case "$subject" in
+  feat*|fix*|refactor*|style*|chore*|docs*|perf*|test*|ci*|build*)
+    echo "============================================================"
+    echo " [DITOLAK] KEYWORD COMMIT TIDAK DIIZINKAN DI FAST WASH"
+    echo "============================================================"
+    echo "Subjek pesan commit Anda:"
+    echo "  \"$subject\""
+    echo ""
+    echo "Fast Wash HANYA menggunakan tiga aksi commit:"
+    echo "  1. add(...)    - untuk fitur baru, modul baru, berkas baru"
+    echo "  2. update(...) - untuk pembaruan, perbaikan bug, refactor, styling"
+    echo "  3. delete(...) - untuk penghapusan berkas, fitur, atau kode usang"
+    echo ""
+    echo "Keyword seperti 'feat', 'fix', 'chore', dll. tidak digunakan lagi."
+    echo "============================================================"
+    exit 1
+    ;;
+esac
+
+# 3. Validasi dengan regex POSIX ERE
+# Pola: ^(add|update|delete)(\([a-z0-9]+(-[a-z0-9]+)*\))?!?: .{3,72}$
+pattern='^(add|update|delete)(\([a-z0-9]+(-[a-z0-9]+)*\))?!?: .{3,72}$'
+
+if ! echo "$subject" | grep -Eq "$pattern"; then
+  echo "============================================================"
+  echo " [DITOLAK] FORMAT PESAN COMMIT TIDAK SESUAI STANDAR"
+  echo "============================================================"
+  echo "Subjek pesan commit Anda:"
+  echo "  \"$subject\""
+  echo ""
+  echo "Format baku yang diterima:"
+  echo "  <add|update|delete>(<scope>): <deskripsi imperatif Bahasa Indonesia>"
+  echo ""
+  echo "Aturan:"
+  echo "  - Tipe commit: 'add', 'update', atau 'delete' (huruf kecil)"
+  echo "  - Scope: huruf kecil kebab-case (mis. db, pesanan, pembayaran, ui)"
+  echo "  - Panjang subjek: 3 s/d 72 karakter tanpa titik di akhir"
+  echo ""
+  echo "Contoh yang benar:"
+  echo "  add(pembayaran): pencatatan transaksi lunas dan void"
+  echo "  update(log-activity): integrasikan audit trail lintas modul"
+  echo "  delete(ui): hapus file css usang pembayaran dan laporan"
+  echo "============================================================"
+  exit 1
+fi
+
+exit 0
