@@ -253,6 +253,17 @@ $pelanggan = [
     padding-left: 40px !important;
 }
 
+.cf-page:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cf-page.active {
+    background: #0d84f5;
+    color: white;
+    border-color: #0d84f5;
+}
+
 </style>
 
 <div class="customer-figma">
@@ -333,17 +344,23 @@ $pelanggan = [
                 <thead><tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th class="cf-number">Total Pesanan</th><th class="cf-money">Total Pengeluaran</th></tr></thead>
                 <tbody id="cfRows"></tbody>
             </table>
-        </div>
         <div class="cf-foot">
-            <span id="cfInfo">Menampilkan 6 dari 142 pelanggan</span>
-            <div class="cf-pages">
-                <button class="cf-page" id="cfPrev" type="button" onclick="cfChangePage(-1)">Sebelumnya</button>
-                <button class="cf-page active" id="cfPage1" type="button">1</button>
-                <button class="cf-page" type="button" disabled>2</button>
-                <button class="cf-page" type="button" disabled>3</button>
-                <button class="cf-page" id="cfNext" type="button" onclick="cfChangePage(1)">Berikutnya</button>
-            </div>
-        </div>
+    <span id="cfInfo">Menampilkan 0 dari 0 pelanggan</span>
+
+    <div class="cf-pages">
+        <button class="cf-page" id="cfPrev" type="button"
+                onclick="cfChangePage(-1)">
+            Sebelumnya
+        </button>
+
+        <div id="cfPageNumbers" style="display:flex; gap:6px;"></div>
+
+        <button class="cf-page" id="cfNext" type="button"
+                onclick="cfChangePage(1)">
+            Berikutnya
+        </button>
+    </div>
+</div>
     </section>
 </div>
 
@@ -461,6 +478,108 @@ function cfExport() {
     const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='data-pelanggan.csv'; a.click(); URL.revokeObjectURL(a.href);
 }
 cfRender();
+</script>
+
+<script>
+
+    let cfCurrentPage = 1;
+    const cfPerPage = 6;
+
+    const cfTable = document.querySelector('.customer-figma table');
+    const cfTbody = cfTable ? cfTable.querySelector('tbody') : null;
+
+    const cfRows = cfTbody
+        ? Array.from(cfTbody.querySelectorAll('tr'))
+        : [];
+
+    const cfTotalData = cfRows.length;
+    const cfTotalPages = Math.ceil(cfTotalData / cfPerPage);
+
+    function cfChangePage(direction) {
+        cfCurrentPage += direction;
+
+        if (cfCurrentPage < 1) {
+            cfCurrentPage = 1;
+        }
+
+        if (cfCurrentPage > cfTotalPages) {
+            cfCurrentPage = cfTotalPages;
+        }
+
+        cfRenderPagination();
+    }
+
+    function cfGoToPage(page) {
+        cfCurrentPage = page;
+        cfRenderPagination();
+    }
+
+    function cfRenderPagination() {
+        if (!cfTbody) return;
+
+        const startIndex = (cfCurrentPage - 1) * cfPerPage;
+        const endIndex = startIndex + cfPerPage;
+
+        cfRows.forEach((row, index) => {
+            row.style.display =
+                index >= startIndex && index < endIndex ? '' : 'none';
+        });
+
+        const startData = cfTotalData === 0 ? 0 : startIndex + 1;
+        const endData = Math.min(startIndex + cfPerPage, cfTotalData);
+
+        const cfInfo = document.getElementById('cfInfo');
+
+        if (cfInfo) {
+            cfInfo.textContent =
+                `Menampilkan ${startData}-${endData} dari ${cfTotalData} pelanggan`;
+        }
+
+        const cfPrev = document.getElementById('cfPrev');
+        const cfNext = document.getElementById('cfNext');
+
+        if (cfPrev) {
+            cfPrev.disabled = cfCurrentPage === 1;
+        }
+
+        if (cfNext) {
+            cfNext.disabled =
+                cfCurrentPage === cfTotalPages || cfTotalPages === 0;
+        }
+
+        const cfPageNumbers = document.getElementById('cfPageNumbers');
+
+        if (!cfPageNumbers) return;
+
+        cfPageNumbers.innerHTML = '';
+
+        let startPage = Math.max(1, cfCurrentPage - 1);
+        let endPage = Math.min(cfTotalPages, startPage + 2);
+
+        if (endPage - startPage < 2) {
+            startPage = Math.max(1, endPage - 2);
+        }
+
+        for (let page = startPage; page <= endPage; page++) {
+            const button = document.createElement('button');
+
+            button.type = 'button';
+            button.textContent = page;
+            button.className = 'cf-page';
+
+            if (page === cfCurrentPage) {
+                button.classList.add('active');
+            }
+
+            button.addEventListener('click', function () {
+                cfGoToPage(page);
+            });
+
+            cfPageNumbers.appendChild(button);
+        }
+    }
+
+    cfRenderPagination();
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>  
