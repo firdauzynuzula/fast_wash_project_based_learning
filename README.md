@@ -117,25 +117,32 @@ fast-wash-pbl/
 │   ├── reset_password.php          # Form ubah password baru melalui token email
 │   ├── proses_reset_password.php   # Pembaruan password terenkripsi di database
 │   └── logout.php                  # Penghancuran sesi login
-├── dashboard/                      # Modul Dasbor Utama
-│   └── index.php                   # Halaman KPI operasional & antrean pesanan
+├── dashboard/                      # Modul Dasbor Utama (Pola MVC & Role-Split View)
+│   ├── index.php                   # Entry point dasbor
+│   ├── controller.php              # Logika kontrol dasbor berdasarkan peran
+│   ├── model.php                   # Kueri ringkasan KPI & pendapatan
+│   ├── partials.php                # Komponen parsial tampilan dasbor
+│   ├── view_karyawan.php           # Tampilan dasbor khusus Karyawan
+│   └── view_pemilik.php            # Tampilan dasbor khusus Pemilik
 ├── pesanan/                        # Modul Pengelolaan Pesanan Laundry
 │   ├── list.php                    # Tabel daftar seluruh pesanan
 │   ├── tambah.php                  # Form input pesanan baru kasir
 │   ├── detail.php                  # Halaman detail pesanan & kontrol alur pengerjaan
 │   ├── sukses.php                  # Halaman konfirmasi setelah pesanan berhasil dibuat
 │   ├── proses_tambah.php           # Handler simpan pesanan & generate token nota
+│   ├── proses_tambah_pelanggan.php # Handler tambah pelanggan cepat dari form pesanan
 │   ├── proses_edit.php             # Handler perbaikan data pesanan
 │   ├── proses_undo.php             # Handler pembatalan status (mundur 1 tahap)
-│   └── hapus.php                   # Penghapusan pesanan (soft/hard delete)
+│   └── hapus.php                   # Penghapusan pesanan
 ├── transaksi/                      # Modul Transaksi & Kasir
+│   ├── tambah.php                  # Form input transaksi
+│   ├── proses_tambah.php           # Handler simpan transaksi
+│   ├── sukses.php                  # Halaman konfirmasi transaksi
 │   ├── bayar.php                   # Antarmuka pembayaran langsung pesanan
-│   ├── nota.php                    # Struk thermal kasir & tombol kirim WhatsApp
-│   ├── riwayat.php                 # Arsip riwayat transaksi pengerjaan
-│   └── proses_status.php           # Handler pembaruan tahap status cucian
+│   └── nota.php                    # Struk thermal kasir & tombol kirim WhatsApp
 ├── pelanggan/                      # Modul Pelanggan & Nota Digital
-│   ├── list.php, tambah.php        # Manajemen master data pelanggan
-│   ├── edit.php, hapus.php         # Modifikasi data kontak & alamat pelanggan
+│   ├── list.php                    # Manajemen & daftar master data pelanggan
+│   ├── proses_tambah.php           # Handler simpan pelanggan baru
 │   ├── pesanan.php                 # Antarmuka Nota Digital live tracking pelanggan
 │   └── api_status.php              # Endpoint JSON untuk live status polling
 ├── pembayaran/                     # Modul Pembayaran Kas (Pola MVC Ringan)
@@ -150,26 +157,36 @@ fast-wash-pbl/
 │   ├── controller.php              # Filter tanggal, agregasi omzet & serialisasi grafik
 │   ├── model.php                   # Kueri agregat finansial & metrik KPI
 │   └── view.php                    # Template UI analitik & grafik ApexCharts
-├── pengaturan/                     # Modul Pengaturan Layanan & Tarif
-│   ├── index.php                   # Daftar tarif & katalog jenis laundry
-│   ├── data_layanan.php            # Helper pengelola data layanan
-│   └── proses.php                  # Handler CRUD tarif layanan
-├── absensi/                        # Modul Kehadiran Karyawan
-│   ├── index.php                   # Antarmuka check-in/out harian
+├── pengaturan/                     # Modul Pengaturan Layanan & Tarif (Pola MVC Ringan)
+│   ├── index.php                   # Entry point halaman pengaturan
+│   ├── route.php                   # Router aksi CRUD pengaturan layanan
+│   ├── controller.php              # Handler tambah, edit & hapus (soft delete) layanan
+│   ├── model.php                   # Kueri manajemen layanan & tarif
+│   └── view.php                    # Template UI katalog layanan
+├── absensi/                        # Modul Kehadiran Karyawan (Pola MVC Ringan)
+│   ├── index.php                   # Entry point halaman absensi
+│   ├── controller.php              # Logika kontrol absensi & check-in otomatis
+│   ├── model.php                   # Kueri data presensi karyawan
+│   ├── view.php                    # Template UI absensi harian
 │   ├── rekap.php                   # Laporan kehadiran mingguan/bulanan
 │   └── proses.php                  # Handler pencatatan jam absensi
-├── log-activity/                   # Modul Audit Trail Keamanan
-│   └── index.php                   # Tabel rekaman log aktivitas & filter
+├── log-activity/                   # Modul Audit Trail Keamanan (Pola MVC Ringan)
+│   ├── index.php                   # Entry point modul log aktivitas
+│   ├── controller.php              # Logika filter, paginasi & ekspor log
+│   ├── model.php                   # Kueri deduplikasi & pencarian log aktivitas
+│   └── view.php                    # Template UI tabel rekaman log aktivitas
 ├── includes/                       # Library, Helper & Komponen Bersama
 │   ├── bootstrap.php               # Inisialisasi awal, load .env, sesi, & base URL
 │   ├── config.php                  # Pembaca konfigurasi environment & email
 │   ├── koneksi.php                 # Koneksi database PostgreSQL via PDO
 │   ├── auth.php                    # Middleware guard proteksi sesi pengguna
+│   ├── auth_db.php                 # Helper query autentikasi, sesi & token reset password
 │   ├── csrf.php                    # Generator & validator token anti-CSRF
-│   ├── helpers.php                 # Helper utilitas (e(), asset_url(), rupiah(), flash)
+│   ├── helpers.php                 # Helper utilitas (e(), asset_url(), catat_log_aktifitas(), dll.)
 │   ├── mailer.php                  # Service pengiriman email via Brevo REST API
 │   ├── header.php                  # Komponen bilah navigasi atas (top bar)
-│   └── sidebar.php                 # Komponen sidebar navigasi modular
+│   ├── sidebar.php                 # Komponen sidebar navigasi modular
+│   └── footer.php                  # Komponen penutup halaman & skrip global
 ├── database/                       # Sistem Basis Data & Migrasi
 │   ├── README.md                   # Dokumentasi teknis runner migrasi
 │   └── migrations/                 # Berkas-berkas migrasi SQL terurut ber-timestamp
@@ -180,17 +197,27 @@ fast-wash-pbl/
 │       ├── 20261101_000005_indeks_dan_trigger.sql
 │       ├── 20261101_000006_views_antarmuka.sql
 │       ├── 20261101_000007_data_awal_seed.sql
-│       └── 20261125_065535_hapus_duplikasi_layanan.sql
+│       ├── 20261125_065535_hapus_duplikasi_layanan.sql
+│       ├── 20261127_000001_revisi_log_aktifitas.sql
+│       ├── 20261127_180922_status_transaksi_lunas_belum_lunas.sql
+│       └── 20261204_014001_tambah_deskripsi_dan_soft_delete_layanan.sql
 ├── migrate.php                     # CLI runner migrasi database native
 ├── assets/                         # Aset Frontend Statis
 │   ├── css/                        # Tailwind source (input.css) & compiled (style.css)
 │   ├── js/app.js                   # Logika interaktif DOM, modal & drawer
 │   └── img/                        # Aset gambar UI, ikon SVG & ilustrasi
 ├── sql/                            # Skrip SQL Alternatif / Backup
+│   ├── 00_database.sql s/d 07_data_awal_seed.sql
 │   └── fast_wash_all_in_one.sql    # Skrip all-in-one untuk DBeaver/pgAdmin
+├── scripts/                        # Skrip setup lingkungan pengembang
+│   ├── install-git-hooks.ps1       # Installer Git hooks (Windows PowerShell)
+│   └── install-git-hooks.sh        # Installer Git hooks (Linux/macOS/Git Bash)
+├── .githooks/                      # Git hooks terversi (pre-commit, commit-msg, pre-push)
 ├── tools/                          # Utilitas lokal Windows (tailwindcss.exe)
 ├── .env.example                    # Template variabel lingkungan
+├── .gitattributes                  # Normalisasi line ending Git
 ├── .htaccess                       # Rewrite engine Apache untuk clean URL
+├── CONTRIBUTING.md                 # Panduan standar branch, commit & Pull Request
 ├── Dockerfile                      # Konfigurasi container PHP 8.3 Apache
 ├── docker-compose.staging.yml      # Stack deployment Staging
 ├── docker-compose.prod.yml         # Stack deployment Production
@@ -221,10 +248,13 @@ Seluruh lalu lintas URL diatur secara terpusat oleh `index.php`. Berkat file kon
 | `/pelanggan/list` | `pelanggan/list.php` | Karyawan & Pemilik | Manajemen data pelanggan |
 | `/pembayaran` | `pembayaran/index.php` | Karyawan & Pemilik | Riwayat pembayaran & daftar tagihan |
 | `/laporan` | `laporan/index.php` | **Khusus Pemilik** | Analitik omzet, grafik pendapatan & keuangan |
-| `/pengaturan` | `pengaturan/index.php` | **Khusus Pemilik** | Pengaturan tarif & katalog layanan |
+| `/pengaturan` | `pengaturan/route.php` | **Khusus Pemilik** | Pengaturan tarif & katalog layanan |
 | `/absensi` | `absensi/index.php` | Karyawan & Pemilik | Presensi kehadiran harian staf |
 | `/log-activity` | `log-activity/index.php` | Karyawan & Pemilik | Audit trail aktivitas operasional sistem |
 | `/nota/{token}` | `pelanggan/pesanan.php` | **Publik (Token)** | **Nota Digital pelanggan & live status tracking** |
+| `/nota/status` | `pelanggan/api_status.php` | **Publik (JSON)** | Endpoint polling status pesanan real-time |
+
+> *Catatan*: Rute legacy (`/transaksi/status`, `/transaksi/detail`, `/pesanan/status`, `/pesanan/list`) otomatis diarahkan (HTTP 302) ke `/pesanan` atau `/pesanan/detail`.
 
 > ⚠️ **Aturan Penulisan URL**:
 > - Semua atribut `href` dan `action` pada form HTML harus ditulis **tanpa `.php`** (contoh: `<a href="<?= $base ?>dashboard">` atau `<form action="<?= $base ?>pesanan/proses_tambah">`).
@@ -400,10 +430,10 @@ Buka peramban (*browser*) dan akses: **`http://localhost:8000`**.
 #### Opsi C: Menjalankan via Docker Compose
 Jika Anda memiliki Docker Desktop yang terpasang:
 ```bash
-# Menjalankan container aplikasi beserta database PostgreSQL 17
+# Menjalankan container aplikasi (pastikan network coolify & variabel database di .env sudah sesuai)
 docker compose -f docker-compose.staging.yml up -d --build
 ```
-Aplikasi akan aktif dan terhubung langsung ke kontainer basis data terisolasi.
+Container akan menjalankan layanan web Apache + PHP 8.3 yang siap dihubungkan ke instance PostgreSQL eksternal maupun lokal.
 
 ---
 
@@ -435,66 +465,40 @@ Proyek ini telah dikonfigurasi untuk lingkungan staging dan production berbasis 
 - **Security Hardening Container**:
   - `expose_php = Off` dan `ServerTokens Prod` untuk menyembunyikan versi server dari celah pemindaian publik.
   - Reverse Proxy (Traefik) dengan sertifikat SSL gratis otomatis dari Let's Encrypt.
-- **Panduan Deployment Coolify**: Rincian langkah demi langkah konfigurasi Coolify dan integrasi Cloudflare dapat dibaca pada dokumen [**`prompt/docs/tahapan-tahapan-ci-cd.md`**](file:///E:/fast-wash-pbl/prompt/docs/tahapan-tahapan-ci-cd.md).
 
 ---
 
 ## 🤝 Alur Kerja Kontribusi Tim
 
-Kolaborasi pengembangan Fast Wash menggunakan alur kerja standar **Fork & Pull Request Workflow**:
+Kolaborasi pengembangan Fast Wash menggunakan alur kerja standar **Fork & Pull Request Workflow** serta dilengkapi Git hooks lokal di `.githooks/`. Panduan lengkap (*SOP* branch, format commit, dan aturan PR) tersedia di [**`CONTRIBUTING.md`**](file:///E:/fast-wash-pbl/CONTRIBUTING.md).
 
-```text
-+-----------------------------------------------------------------------+
-|  Repositori Utama (upstream)                                          |
-|  https://github.com/firdauzynuzula/fast_wash_project_based_learning   |
-+-----------------------------------------------------------------------+
-          |                                             ^
-          | 1. Fork (di GitHub)                         | 6. Pull Request (PR)
-          |    & Sync (git fetch upstream)              |
-          v                                             |
-+-----------------------------------+                   |
-|  Repositori Fork Anda (origin)    |-------------------+
-|  github.com/<username>/...        |
-+-----------------------------------+
-          |                       ^
-          | 2. git clone          | 5. git push origin feat/...
-          v                       |
-+-----------------------------------+
-|  Komputer Lokal Anda (working)    |
-|  Branch: feat/nama-fitur          |
-+-----------------------------------+
-```
+### Ringkasan Langkah Berkontribusi:
 
-### Langkah-Langkah Berkontribusi:
-
-1. **Fork Repositori**: Klik tombol **Fork** pada halaman GitHub repositori utama.
-2. **Clone ke Lokal**:
+1. **Fork & Clone Repositori**:
    ```bash
    git clone https://github.com/<username-anda>/fast_wash_project_based_learning.git
    cd fast_wash_project_based_learning
    ```
+2. **Aktifkan Git Hooks Lokal (Wajib Sekali Setelah Clone)**:
+   - **Windows (PowerShell)**: `.\scripts\install-git-hooks.ps1`
+   - **Linux / macOS / Git Bash**: `./scripts/install-git-hooks.sh`
 3. **Tambahkan Remote Upstream**:
    ```bash
    git remote add upstream https://github.com/firdauzynuzula/fast_wash_project_based_learning.git
-   git remote -v
    ```
-4. **Buat Branch Fitur Baru**:
+4. **Buat Branch Fitur Baru** (pola wajib `<add|update|delete>/<nama-fitur-kebab-case>`):
    ```bash
    git checkout master
-   git checkout -b feat/nama-fitur
+   git checkout -b add/nama-fitur
    ```
-5. **Cek Sintaks PHP Sebelum Commit**:
-   ```bash
-   php -l nama_file_yang_diubah.php
-   ```
-6. **Commit & Push ke Remote Fork Anda**:
+5. **Commit & Push ke Remote Fork Anda** (format pesan commit: `add|update|delete: <deskripsi>`):
    ```bash
    git add .
-   git commit -m "feat: deskripsi jelas perubahan fitur"
-   git push -u origin feat/nama-fitur
+   git commit -m "add: deskripsi jelas perubahan fitur"
+   git push -u origin add/nama-fitur
    ```
-7. **Buka Pull Request (PR)**: Masuk ke halaman GitHub repositori *fork* Anda, klik **Compare & pull request**, lalu ajukan ke branch `master` repositori upstream.
-8. **Sinkronisasi Berkala (*Sync Fork*)**:
+6. **Buka Pull Request (PR)**: Ajukan PR dari branch fitur di *fork* Anda ke branch `master` repositori `upstream`.
+7. **Sinkronisasi Berkala (*Sync Fork*)**:
    ```bash
    git fetch upstream
    git checkout master
