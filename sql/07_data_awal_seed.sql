@@ -6,10 +6,10 @@
 -- =====================================================================
 
 -- 1. SEED LAYANAN LAUNDRY
-INSERT INTO layanan (nama_layanan, harga, satuan, durasi_jam, is_active) VALUES
-    ('Cuci + Setrika', 15000.00, 'kg', 48, true),
-    ('Cuci Kering',    12000.00, 'kg', 24, true),
-    ('Setrika',         8000.00, 'kg', 24, true)
+INSERT INTO layanan (nama_layanan, deskripsi, harga, satuan, durasi_jam, is_active) VALUES
+    ('Cuci + Setrika', 'Pakaian dicuci dan disetrika rapi', 15000.00, 'kg', 48, true),
+    ('Cuci Kering',    'Pakaian dicuci dan dikeringkan',    12000.00, 'kg', 24, true),
+    ('Setrika',        'Pakaian disetrika hingga rapi',      8000.00, 'kg', 24, true)
 ON CONFLICT DO NOTHING;
 
 -- 2. SEED PEMILIK (OWNER)

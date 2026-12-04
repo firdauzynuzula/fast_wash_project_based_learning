@@ -47,14 +47,22 @@ COMMENT ON COLUMN karyawan.status_aktif IS 'Status keaktifan bekerja (true = akt
 CREATE TABLE IF NOT EXISTS layanan (
     id_layanan      SERIAL PRIMARY KEY,
     nama_layanan    VARCHAR(100)  NOT NULL,
+    deskripsi       VARCHAR(255),
     harga           NUMERIC(12,2) NOT NULL CHECK (harga >= 0),
     satuan          VARCHAR(30)   NOT NULL DEFAULT 'kg',
     durasi_jam      INTEGER       NOT NULL CHECK (durasi_jam >= 0),
-    is_active       BOOLEAN       NOT NULL DEFAULT TRUE
+    is_active       BOOLEAN       NOT NULL DEFAULT TRUE,
+    delete_at       TIMESTAMP     DEFAULT NULL
 );
 
 COMMENT ON TABLE layanan IS 'Katalog jenis layanan laundry, tarif satuan, dan estimasi pengerjaan';
+COMMENT ON COLUMN layanan.deskripsi IS 'Deskripsi singkat layanan laundry pada katalog pengaturan';
 COMMENT ON COLUMN layanan.durasi_jam IS 'Estimasi standar pengerjaan dalam satuan jam';
+COMMENT ON COLUMN layanan.delete_at IS 'Waktu penghapusan lunak (soft delete); NULL berarti aktif di katalog';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_layanan_nama_layanan_aktif
+    ON layanan (LOWER(TRIM(nama_layanan)))
+    WHERE delete_at IS NULL;
 -- =====================================================================
 -- FAST WASH - 02_PENGGUNA_DAN_AUTENTIKASI.SQL
 -- Entitas Akun: Pengguna, Sesi Login, Reset Password
@@ -608,10 +616,10 @@ SELECT u.id_pengguna, u.email, o.no_telepon, u.password_hash, u.role, u.is_activ
 -- =====================================================================
 
 -- 1. SEED LAYANAN LAUNDRY
-INSERT INTO layanan (nama_layanan, harga, satuan, durasi_jam, is_active) VALUES
-    ('Cuci + Setrika', 15000.00, 'kg', 48, true),
-    ('Cuci Kering',    12000.00, 'kg', 24, true),
-    ('Setrika',         8000.00, 'kg', 24, true)
+INSERT INTO layanan (nama_layanan, deskripsi, harga, satuan, durasi_jam, is_active) VALUES
+    ('Cuci + Setrika', 'Pakaian dicuci dan disetrika rapi', 15000.00, 'kg', 48, true),
+    ('Cuci Kering',    'Pakaian dicuci dan dikeringkan',    12000.00, 'kg', 24, true),
+    ('Setrika',        'Pakaian disetrika hingga rapi',      8000.00, 'kg', 24, true)
 ON CONFLICT DO NOTHING;
 
 -- 2. SEED PEMILIK (OWNER)
