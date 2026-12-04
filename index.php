@@ -66,11 +66,11 @@ $routes = [
     'nota'                    => 'pelanggan/pesanan.php',
     'nota/status'             => 'pelanggan/api_status.php',
 
-    'pengaturan'              => 'pengaturan/index.php',
-    'pengaturan/index'        => 'pengaturan/index.php',
-    'pengaturan/proses_tambah' => 'pengaturan/proses.php',
-    'pengaturan/proses_edit'   => 'pengaturan/proses.php',
-    'pengaturan/hapus'         => 'pengaturan/proses.php',
+    'pengaturan'               => 'pengaturan/route.php',
+    'pengaturan/index'         => 'pengaturan/route.php',
+    'pengaturan/proses_tambah' => 'pengaturan/route.php',
+    'pengaturan/proses_edit'   => 'pengaturan/route.php',
+    'pengaturan/hapus'         => 'pengaturan/route.php',
 ];
 
 // Path URL relatif terhadap folder aplikasi (mendukung install di subfolder),
