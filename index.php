@@ -22,22 +22,14 @@ $routes = [
     'auth/logout'                => 'auth/logout.php',
 
     'pelanggan/list'          => 'pelanggan/list.php',
-    'pelanggan/tambah'        => 'pelanggan/tambah.php',
     'pelanggan/proses_tambah' => 'pelanggan/proses_tambah.php',
-    'pelanggan/edit'          => 'pelanggan/edit.php',
-    'pelanggan/proses_edit'   => 'pelanggan/proses_edit.php',
-    'pelanggan/hapus'         => 'pelanggan/hapus.php',
 
     'transaksi/tambah'        => 'transaksi/tambah.php',
     'transaksi/proses_tambah' => 'transaksi/proses_tambah.php',
-    'transaksi/proses_status' => 'transaksi/proses_status.php',
     'transaksi/sukses'        => 'transaksi/sukses.php',
     'transaksi/nota'          => 'transaksi/nota.php',
     'transaksi/bayar'         => 'transaksi/bayar.php',
-    'transaksi/riwayat'       => 'transaksi/riwayat.php',
 
-    // Alias Pesanan (Frontend / Navigasi)
-    // ===== PESANAN =====
     'pesanan'              => 'pesanan/list.php',
     'pesanan/tambah'       => 'pesanan/tambah.php',
     'pesanan/detail'       => 'pesanan/detail.php',
