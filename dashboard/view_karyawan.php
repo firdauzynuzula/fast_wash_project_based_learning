@@ -3,8 +3,18 @@
  * Fast Wash - Halaman Dasbor Karyawan
  * Antarmuka Tugas & Presensi Karyawan berbasis data database.
  * Menggunakan komponen Flowbite CSS.
+ * Menerima variabel dari dashboard_controller_index():
+ * $base, $title, $userName, $metrik, $antrianPengerjaan, $hariIniIndonesia, $presensiHariIni.
  */
-$title = 'Dasbor Karyawan';
+
+// Inisialisasi variabel defensif (mencegah PHP Notice/Warning & Intelephense: Undefined variable)
+$base              = isset($base) ? (string) $base : './';
+$title             = isset($title) ? (string) $title : 'Dasbor Karyawan';
+$userName          = isset($userName) ? (string) $userName : ($_SESSION['nama'] ?? 'Karyawan');
+$metrik            = (isset($metrik) && is_array($metrik)) ? $metrik : [];
+$antrianPengerjaan = (isset($antrianPengerjaan) && is_array($antrianPengerjaan)) ? $antrianPengerjaan : [];
+$hariIniIndonesia  = isset($hariIniIndonesia) ? (string) $hariIniIndonesia : date('d F Y');
+$presensiHariIni   = (isset($presensiHariIni) && is_array($presensiHariIni)) ? $presensiHariIni : [];
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -33,8 +43,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-3.5 sm:p-4 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pesanan Hari Ini</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo $metrik['pesanan_hari_ini']; ?></p>
-                <p class="text-[11px] font-semibold text-emerald-500 mt-0.5"><?php echo e($metrik['selisih_kemarin']); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo (int) ($metrik['pesanan_hari_ini'] ?? 0); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-500 mt-0.5"><?php echo e($metrik['selisih_kemarin'] ?? '+0 dari kemarin'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -47,8 +57,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-3.5 sm:p-4 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sedang Diproses</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo $metrik['sedang_diproses']; ?></p>
-                <p class="text-[11px] font-semibold text-teal-600 mt-0.5"><?php echo e($metrik['info_proses']); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo (int) ($metrik['sedang_diproses'] ?? 0); ?></p>
+                <p class="text-[11px] font-semibold text-teal-600 mt-0.5"><?php echo e($metrik['info_proses'] ?? '0 menunggu diproses'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -62,8 +72,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-3.5 sm:p-4 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Siap Diambil</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo $metrik['siap_diambil']; ?></p>
-                <p class="text-[11px] font-semibold text-emerald-600 mt-0.5"><?php echo e($metrik['info_siap']); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo (int) ($metrik['siap_diambil'] ?? 0); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-600 mt-0.5"><?php echo e($metrik['info_siap'] ?? '0 menunggu bayar'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -76,8 +86,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-3.5 sm:p-4 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Jam Kerja</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo $metrik['jam_kerja']; ?></p>
-                <p class="text-[11px] font-medium text-slate-400 mt-0.5"><?php echo e($metrik['jam_masuk']); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-0.5"><?php echo e($metrik['jam_kerja'] ?? '0j 0m'); ?></p>
+                <p class="text-[11px] font-medium text-slate-400 mt-0.5"><?php echo e($metrik['jam_masuk'] ?? 'Belum check-in'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -114,14 +124,14 @@ require_once __DIR__ . '/../includes/header.php';
                                     </svg>
                                 </div>
                                 <div class="truncate">
-                                    <p class="text-sm font-bold text-slate-800 truncate"><?php echo e($item['nama_pelanggan']); ?></p>
+                                    <p class="text-sm font-bold text-slate-800 truncate"><?php echo e($item['nama_pelanggan'] ?? '-'); ?></p>
                                     <p class="text-xs text-slate-400 truncate">
-                                        <span class="font-medium text-slate-600"><?php echo e($item['kode_pesanan']); ?></span> &middot; <?php echo e($item['layanan']); ?> &middot; <?php echo $item['berat_kg']; ?> kg
+                                        <span class="font-medium text-slate-600"><?php echo e($item['kode_pesanan'] ?? '-'); ?></span> &middot; <?php echo e($item['layanan'] ?? '-'); ?> &middot; <?php echo e((string) ($item['berat_kg'] ?? 0)); ?> kg
                                     </p>
                                 </div>
                             </div>
-                            <span class="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 <?php echo $item['badge_class']; ?>">
-                                <?php echo e($item['badge_label']); ?>
+                            <span class="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 <?php echo e($item['badge_class'] ?? 'bg-slate-50 text-slate-600 border border-slate-200'); ?>">
+                                <?php echo e($item['badge_label'] ?? '-'); ?>
                             </span>
                         </div>
                     <?php endforeach; ?>
@@ -138,11 +148,11 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="grid grid-cols-2 gap-3 mt-6">
                 <div class="bg-[#e6f9ed] rounded-2xl p-4">
                     <p class="text-sm font-medium text-slate-600">Check-in</p>
-                    <p class="text-2xl font-bold text-[#1f5e3b] mt-1"><?php echo e($presensiHariIni['jam_masuk']); ?></p>
+                    <p class="text-2xl font-bold text-[#1f5e3b] mt-1"><?php echo e($presensiHariIni['jam_masuk'] ?? '--:--'); ?></p>
                 </div>
                 <div class="bg-[#f4f7f9] rounded-2xl p-4">
                     <p class="text-sm font-medium text-slate-600">Check-out</p>
-                    <p class="text-2xl font-bold text-slate-700 mt-1"><?php echo e($presensiHariIni['jam_pulang']); ?></p>
+                    <p class="text-2xl font-bold text-slate-700 mt-1"><?php echo e($presensiHariIni['jam_pulang'] ?? '--:--'); ?></p>
                 </div>
             </div>
 

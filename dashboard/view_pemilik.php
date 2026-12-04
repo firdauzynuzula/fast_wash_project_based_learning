@@ -3,8 +3,23 @@
  * Fast Wash - Halaman Dasbor Pemilik
  * Antarmuka Kinerja Bisnis & Analitik sesuai desain Figma (Fast Wash - Dasboard (Pemilik).png)
  * Menggunakan komponen Flowbite CSS dan ApexCharts.
+ * Menerima variabel dari dashboard_controller_index():
+ * $base, $title, $userName, $kpiPesanan, $kpiPendapatan, $kpiPelanggan, $kpiSiapDiambil,
+ * $labelTotal7Hari, $pesananTerbaru, $jsonCategories, $jsonSeries.
  */
-$title = 'Dasbor Pemilik';
+
+// Inisialisasi variabel defensif (mencegah PHP Notice/Warning & Intelephense: Undefined variable)
+$base            = isset($base) ? (string) $base : './';
+$title           = isset($title) ? (string) $title : 'Dasbor Pemilik';
+$userName        = isset($userName) ? (string) $userName : ($_SESSION['nama'] ?? 'Pemilik');
+$kpiPesanan      = (isset($kpiPesanan) && is_array($kpiPesanan)) ? $kpiPesanan : [];
+$kpiPendapatan   = (isset($kpiPendapatan) && is_array($kpiPendapatan)) ? $kpiPendapatan : [];
+$kpiPelanggan    = (isset($kpiPelanggan) && is_array($kpiPelanggan)) ? $kpiPelanggan : [];
+$kpiSiapDiambil  = (isset($kpiSiapDiambil) && is_array($kpiSiapDiambil)) ? $kpiSiapDiambil : [];
+$labelTotal7Hari = isset($labelTotal7Hari) ? (string) $labelTotal7Hari : 'Rp 0';
+$pesananTerbaru  = (isset($pesananTerbaru) && is_array($pesananTerbaru)) ? $pesananTerbaru : [];
+$jsonCategories  = (isset($jsonCategories) && is_string($jsonCategories) && $jsonCategories !== '') ? $jsonCategories : '[]';
+$jsonSeries      = (isset($jsonSeries) && is_string($jsonSeries) && $jsonSeries !== '') ? $jsonSeries : '[]';
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -33,9 +48,9 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Pesanan</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo $kpiPesanan['total']; ?></p>
-                <p class="text-[11px] font-semibold <?php echo $kpiPesanan['perubahan']['class']; ?> mt-1">
-                    <?php echo e($kpiPesanan['perubahan']['label']); ?>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiPesanan['total'] ?? 0); ?></p>
+                <p class="text-[11px] font-semibold <?php echo e($kpiPesanan['perubahan']['class'] ?? 'text-slate-400'); ?> mt-1">
+                    <?php echo e($kpiPesanan['perubahan']['label'] ?? 'Belum ada data kemarin'); ?>
                 </p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
@@ -49,9 +64,9 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pendapatan Hari Ini</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo e($kpiPendapatan['nominal']); ?></p>
-                <p class="text-[11px] font-semibold <?php echo $kpiPendapatan['perubahan']['class']; ?> mt-1">
-                    <?php echo e($kpiPendapatan['perubahan']['label']); ?>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo e($kpiPendapatan['nominal'] ?? 'Rp 0'); ?></p>
+                <p class="text-[11px] font-semibold <?php echo e($kpiPendapatan['perubahan']['class'] ?? 'text-slate-400'); ?> mt-1">
+                    <?php echo e($kpiPendapatan['perubahan']['label'] ?? 'Belum ada data kemarin'); ?>
                 </p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0 font-bold text-base">
@@ -63,8 +78,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pelanggan Aktif</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo $kpiPelanggan['aktif']; ?></p>
-                <p class="text-[11px] font-semibold text-emerald-500 mt-1"><?php echo e($kpiPelanggan['baru']); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiPelanggan['aktif'] ?? 0); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-500 mt-1"><?php echo e($kpiPelanggan['baru'] ?? '+0 baru di minggu ini'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -77,8 +92,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Siap Diambil</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo $kpiSiapDiambil['total']; ?></p>
-                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17']); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiSiapDiambil['total'] ?? 0); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 di serahkan sebelum 17.00'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -127,7 +142,15 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 <?php else: ?>
                     <?php foreach ($pesananTerbaru as $item): ?>
-                        <?php $badge = dashboard_badge_status($item['status']); ?>
+                        <?php
+                        $itemStatus = (string) ($item['status'] ?? '');
+                        $badge = function_exists('dashboard_badge_status')
+                            ? dashboard_badge_status($itemStatus)
+                            : ['label' => $itemStatus !== '' ? $itemStatus : '-', 'class' => 'bg-slate-50 text-slate-600 border border-slate-200'];
+                        $tglSingkat = function_exists('dashboard_format_tanggal_singkat')
+                            ? dashboard_format_tanggal_singkat($item['tanggal_pesan'] ?? null)
+                            : (string) ($item['tanggal_pesan'] ?? '-');
+                        ?>
                         <div class="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 rounded-xl px-2 -mx-2 transition-colors">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="w-9 h-9 rounded-xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
@@ -136,18 +159,18 @@ require_once __DIR__ . '/../includes/header.php';
                                     </svg>
                                 </div>
                                 <div class="truncate">
-                                    <p class="text-sm font-bold text-slate-800 truncate"><?php echo e($item['nama_pelanggan']); ?></p>
+                                    <p class="text-sm font-bold text-slate-800 truncate"><?php echo e($item['nama_pelanggan'] ?? '-'); ?></p>
                                     <p class="text-xs text-slate-400 truncate mt-0.5">
-                                        <span class="font-medium text-slate-600"><?php echo e($item['kode_pesanan']); ?></span> &middot; <?php echo e($item['layanan']); ?> &middot; <?php echo $item['total_qty']; ?> kg
+                                        <span class="font-medium text-slate-600"><?php echo e($item['kode_pesanan'] ?? '-'); ?></span> &middot; <?php echo e($item['layanan'] ?? '-'); ?> &middot; <?php echo e((string) ($item['total_qty'] ?? 0)); ?> kg
                                     </p>
                                 </div>
                             </div>
                             <div class="shrink-0 flex flex-col items-end">
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold <?php echo $badge['class']; ?>">
-                                    <?php echo e($badge['label']); ?>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold <?php echo e($badge['class'] ?? ''); ?>">
+                                    <?php echo e($badge['label'] ?? ''); ?>
                                 </span>
                                 <span class="text-[11px] text-slate-400 mt-1">
-                                    <?php echo e(dashboard_format_tanggal_singkat($item['tanggal_pesan'])); ?>
+                                    <?php echo e($tglSingkat); ?>
                                 </span>
                             </div>
                         </div>
