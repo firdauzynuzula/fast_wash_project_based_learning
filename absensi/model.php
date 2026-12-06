@@ -89,13 +89,12 @@ function absensi_checkin_otomatis(PDO $pdo, int $idKaryawan, ?int $idPengguna = 
             // Baris baru berhasil dicatat -> catat ke log_aktifitas jika idPengguna tersedia
             if ($idPengguna && $idPengguna > 0) {
                 try {
-                    $logSql = "INSERT INTO log_aktifitas (id_pengguna, waktu, aksi, deskripsi)
-                               VALUES (:u, NOW(), 'ABSENSI_MASUK', :d)";
-                    $logStmt = $pdo->prepare($logSql);
-                    $logStmt->execute([
-                        ':u' => $idPengguna,
-                        ':d' => 'Check-in presensi masuk tercatat otomatis pada pukul ' . date('H:i') . ' (Status: ' . ucfirst($statusMasuk) . ')',
-                    ]);
+                    catat_log_aktifitas(
+                        $pdo,
+                        'Operasional',
+                        'ABSENSI_MASUK',
+                        'Check-in presensi masuk tercatat otomatis pada pukul ' . date('H:i') . ' (Status: ' . ucfirst($statusMasuk) . ')'
+                    );
                 } catch (Throwable $e) {
                     error_log('Gagal mencatat log_aktifitas checkin: ' . $e->getMessage());
                 }
@@ -169,13 +168,12 @@ function absensi_checkout(PDO $pdo, int $idKaryawan, ?int $idPengguna = null): a
         if ($stmt->rowCount() > 0) {
             if ($idPengguna && $idPengguna > 0) {
                 try {
-                    $logSql = "INSERT INTO log_aktifitas (id_pengguna, waktu, aksi, deskripsi)
-                               VALUES (:u, NOW(), 'ABSENSI_PULANG', :d)";
-                    $logStmt = $pdo->prepare($logSql);
-                    $logStmt->execute([
-                        ':u' => $idPengguna,
-                        ':d' => 'Check-out presensi pulang tercatat pada pukul ' . date('H:i'),
-                    ]);
+                    catat_log_aktifitas(
+                        $pdo,
+                        'Operasional',
+                        'ABSENSI_PULANG',
+                        'Check-out presensi pulang tercatat pada pukul ' . date('H:i')
+                    );
                 } catch (Throwable $e) {
                     error_log('Gagal mencatat log_aktifitas checkout: ' . $e->getMessage());
                 }

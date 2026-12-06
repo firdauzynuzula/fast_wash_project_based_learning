@@ -19,11 +19,6 @@ $userInitial = $isPemilik ? 'F' : strtoupper(substr(trim($userName), 0, 1) ?: 'K
     <title>Fast Wash<?php echo isset($title) ? ' — ' . e($title) : ''; ?></title>
     <!-- Stylesheet Tailwind CSS v4 & Flowbite terkompilasi (dengan Cache Busting) -->
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/style.css'); ?>">
-    <?php if (!empty($extra_css)): ?>
-        <?php foreach ((array) $extra_css as $css): ?>
-            <link rel="stylesheet" href="<?php echo asset_url($css); ?>">
-        <?php endforeach; ?>
-    <?php endif; ?>
 </head>
 <body class="bg-[#EFF6FF] font-sans text-slate-800 antialiased h-screen overflow-hidden">
 

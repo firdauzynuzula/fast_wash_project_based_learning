@@ -22,46 +22,43 @@ $routes = [
     'auth/logout'                => 'auth/logout.php',
 
     'pelanggan/list'          => 'pelanggan/list.php',
-    'pelanggan/tambah'        => 'pelanggan/tambah.php',
     'pelanggan/proses_tambah' => 'pelanggan/proses_tambah.php',
-    'pelanggan/edit'          => 'pelanggan/edit.php',
-    'pelanggan/proses_edit'   => 'pelanggan/proses_edit.php',
-    'pelanggan/hapus'         => 'pelanggan/hapus.php',
 
-    'transaksi/tambah'        => 'transaksi/tambah.php',
-    'transaksi/proses_tambah' => 'transaksi/proses_tambah.php',
-    'transaksi/proses_status' => 'transaksi/proses_status.php',
-    'transaksi/sukses'        => 'transaksi/sukses.php',
-    'transaksi/nota'          => 'transaksi/nota.php',
-    'transaksi/bayar'         => 'transaksi/bayar.php',
-    'transaksi/riwayat'       => 'transaksi/riwayat.php',
+    'pesanan'              => 'pesanan/list.php',
+    'pesanan/tambah'       => 'pesanan/tambah.php',
+    'pesanan/detail'       => 'pesanan/detail.php',
+    'pesanan/sukses'       => 'pesanan/sukses.php',
+    'pesanan/nota'         => 'pesanan/nota.php',
+    'pesanan/bayar'        => 'pesanan/bayar.php',
+    'pesanan/proses_tambah'=> 'pesanan/proses_tambah.php',
+    'pesanan/proses_edit'  => 'pesanan/proses_edit.php',
+    'pesanan/proses_undo'  => 'pesanan/proses_undo.php',
+    'pesanan/hapus'        => 'pesanan/hapus.php',
 
-    // Alias Pesanan (Frontend / Navigasi)
-    'pesanan'                 => 'pesanan/list.php',
-    'pesanan/tambah'          => 'pesanan/tambah.php',
-    'pesanan/detail'          => 'pesanan/edit.php',
-    'pesanan/proses_tambah'   => 'pesanan/proses_tambah.php',
-    'pesanan/proses_edit'     => 'pesanan/proses_edit.php',
-    'pesanan/proses_undo'     => 'pesanan/proses_undo.php',
-    'pesanan/hapus'           => 'pesanan/hapus.php',
-    'pesanan/sukses'          => 'transaksi/sukses.php',
-    'pesanan/nota'            => 'transaksi/nota.php',
-
-    'pembayaran'              => 'pembayaran/index.php',
-    'pembayaran/index'        => 'pembayaran/index.php',
-    'pembayaran/riwayat'      => 'pembayaran/riwayat.php',
+    'pembayaran'               => 'pembayaran/index.php',
+    'pembayaran/index'         => 'pembayaran/index.php',
+    'pembayaran/proses_tambah' => 'pembayaran/proses_tambah.php',
+    'pembayaran/proses_void'   => 'pembayaran/proses_void.php',
 
     'laporan/index'           => 'laporan/index.php',
     'laporan'                 => 'laporan/index.php',
 
     'absensi'                 => 'absensi/index.php',
     'absensi/index'           => 'absensi/index.php',
+    'absensi/rekap'           => 'absensi/rekap.php',
     'absensi/proses'          => 'absensi/proses.php',
 
     'log-activity'            => 'log-activity/index.php',
     'log-activity/index'      => 'log-activity/index.php',
 
     'nota'                    => 'pelanggan/pesanan.php',
+    'nota/status'             => 'pelanggan/api_status.php',
+
+    'pengaturan'               => 'pengaturan/route.php',
+    'pengaturan/index'         => 'pengaturan/route.php',
+    'pengaturan/proses_tambah' => 'pengaturan/route.php',
+    'pengaturan/proses_edit'   => 'pengaturan/route.php',
+    'pengaturan/hapus'         => 'pengaturan/route.php',
 ];
 
 // Path URL relatif terhadap folder aplikasi (mendukung install di subfolder),
@@ -84,11 +81,24 @@ $route = trim($path, '/');
 $depth = substr_count(ltrim($path, '/'), '/');
 $base  = $depth === 0 ? './' : str_repeat('../', $depth);
 
-if (in_array($route, ['transaksi/status', 'transaksi/detail', 'pesanan/status', 'pesanan/list'], true)) {
+$legacyRedirects = [
+    'transaksi/tambah' => 'pesanan/tambah',
+    'transaksi/nota'   => 'pesanan/nota',
+    'transaksi/detail' => 'pesanan/detail',
+    'transaksi/status' => 'pesanan',
+    'pesanan/status'   => 'pesanan',
+    'pesanan/list'     => 'pesanan',
+];
+if (isset($legacyRedirects[$route])) {
     $query = $_SERVER['QUERY_STRING'] ?? '';
-    $target = $route === 'transaksi/detail' ? 'pesanan/detail' : 'pesanan';
-    header('Location: ' . $base . $target . ($query !== '' ? '?' . $query : ''), true, 302);
+    header('Location: ' . $base . $legacyRedirects[$route] . ($query !== '' ? '?' . $query : ''), true, 302);
     exit;
+}
+
+// URL cantik nota pelanggan: nota/{32 hex token}
+if (preg_match('#^nota/([a-f0-9]{32})$#', $route, $matches)) {
+    $_GET['t'] = $matches[1];
+    $route = 'nota';
 }
 
 if (!isset($routes[$route])) {

@@ -8,6 +8,5 @@ tools
 docs
 *.log
 docker-compose*.yml
-Jenkinsfile
 README.md
 .html

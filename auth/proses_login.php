@@ -18,6 +18,12 @@ $user = verifikasi_login($pdo, $username, $password, $selectedRole);
 
 if ($user) {
     mulai_sesi($pdo, $user, $ingat);
+    catat_log_aktifitas(
+        $pdo,
+        'Keamanan',
+        'LOGIN',
+        'Login berhasil ke sistem Fast Wash sebagai ' . ucfirst((string) $user['role']) . " ({$user['nama']})"
+    );
     header('Location: ' . $base . 'dashboard');
     exit;
 }
