@@ -35,20 +35,56 @@ function dashboard_controller_index(PDO $pdo): void
         $ringkasan = dashboard_ambil_ringkasan($pdo);
 
         // Metrik 4 Kartu KPI
-        $kpiPesanan = [
-            'total'   => $ringkasan['total_pesanan_hari_ini'],
-            'perubahan' => dashboard_hitung_persen_perubahan(
-                (float) $ringkasan['total_pesanan_hari_ini'],
+        $totalPesananHariIni = (int) $ringkasan['total_pesanan_hari_ini'];
+        if ($totalPesananHariIni === 0) {
+            $perubahanPesanan = [
+                'label' => 'Belum ada pesanan hari ini',
+                'class' => 'text-slate-400',
+                'naik'  => null,
+            ];
+        } else {
+            $perubahanPesanan = dashboard_hitung_persen_perubahan(
+                (float) $totalPesananHariIni,
                 (float) $ringkasan['total_pesanan_kemarin']
-            ),
+            );
+            if (($perubahanPesanan['naik'] ?? null) === false) {
+                $perubahanPesanan = [
+                    'label' => '+' . $totalPesananHariIni . ' pesanan hari ini',
+                    'class' => 'text-emerald-500',
+                    'naik'  => true,
+                ];
+            }
+        }
+
+        $kpiPesanan = [
+            'total'     => $totalPesananHariIni,
+            'perubahan' => $perubahanPesanan,
         ];
 
+        $pendapatanHariIni = (float) $ringkasan['pendapatan_hari_ini'];
+        if ($pendapatanHariIni <= 0) {
+            $perubahanPendapatan = [
+                'label' => 'Tidak ada pesanan hari ini',
+                'class' => 'text-slate-400',
+                'naik'  => null,
+            ];
+        } else {
+            $perubahanPendapatan = dashboard_hitung_persen_perubahan(
+                $pendapatanHariIni,
+                (float) $ringkasan['pendapatan_kemarin']
+            );
+            if (($perubahanPendapatan['naik'] ?? null) === false) {
+                $perubahanPendapatan = [
+                    'label' => '+' . dashboard_format_rupiah_ringkas($pendapatanHariIni) . ' hari ini',
+                    'class' => 'text-emerald-500',
+                    'naik'  => true,
+                ];
+            }
+        }
+
         $kpiPendapatan = [
-            'nominal'   => dashboard_format_rupiah_ringkas($ringkasan['pendapatan_hari_ini']),
-            'perubahan' => dashboard_hitung_persen_perubahan(
-                $ringkasan['pendapatan_hari_ini'],
-                $ringkasan['pendapatan_kemarin']
-            ),
+            'nominal'   => dashboard_format_rupiah_ringkas($pendapatanHariIni),
+            'perubahan' => $perubahanPendapatan,
         ];
 
         $kpiPelanggan = [
@@ -58,20 +94,23 @@ function dashboard_controller_index(PDO $pdo): void
 
         $kpiSiapDiambil = [
             'total'     => $ringkasan['siap_diambil'],
-            'sebelum17' => $ringkasan['siap_diambil_sebelum_17'] . ' di serahkan sebelum 17.00',
+            'sebelum17' => $ringkasan['siap_diambil'] . ' siap diambil',
         ];
 
-        // Deret Grafik Pendapatan 7 Hari Terakhir
+        // Deret Grafik Pendapatan 7 Hari Terakhir (selalu dimulai dari Senin s.d. Minggu)
         $deret7Hari = dashboard_ambil_pendapatan_7_hari($pdo);
-        $chartCategories = [];
-        $chartSeries = [];
+        $pendapatanPerHari = [1 => 0.0, 2 => 0.0, 3 => 0.0, 4 => 0.0, 5 => 0.0, 6 => 0.0, 7 => 0.0];
         $totalPendapatan7Hari = 0.0;
 
         foreach ($deret7Hari as $d) {
-            $chartCategories[] = dashboard_nama_hari_indonesia($d['tanggal']);
-            $chartSeries[] = (float) $d['pendapatan'];
-            $totalPendapatan7Hari += (float) $d['pendapatan'];
+            $isoHari = (int) date('N', strtotime($d['tanggal'])); // 1 = Senin ... 7 = Minggu
+            $nilai = (float) $d['pendapatan'];
+            $pendapatanPerHari[$isoHari] = $nilai;
+            $totalPendapatan7Hari += $nilai;
         }
+
+        $chartCategories = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $chartSeries = array_values($pendapatanPerHari);
 
         $labelTotal7Hari = dashboard_format_rupiah_ringkas($totalPendapatan7Hari);
         $jsonCategories = json_encode($chartCategories, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
@@ -105,7 +144,7 @@ function dashboard_controller_index(PDO $pdo): void
     $presensiHariIni = [
         'jam_masuk'  => '--:--',
         'jam_pulang' => '--:--',
-        'status'     => 'alpha',
+        'status'     => 'tidak hadir',
     ];
     $jamKerjaTeks = '0j 0m';
     $jamMasukTeks = 'Belum check-in';

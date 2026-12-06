@@ -56,7 +56,8 @@ function dashboard_ambil_ringkasan(PDO $pdo): array
 }
 
 /**
- * Mengambil deret pendapatan 7 hari terakhir dari view v_pendapatan_7_hari.
+ * Mengambil deret pendapatan minggu berjalan (Senin s.d. Minggu) dari view v_pendapatan_7_hari.
+ * Hari yang belum terjadi pada minggu berjalan otomatis bernilai 0.
  *
  * @param PDO $pdo
  * @return array<int, array{tanggal: string, pendapatan: float}>
@@ -80,11 +81,12 @@ function dashboard_ambil_pendapatan_7_hari(PDO $pdo): array
         error_log("Galat dashboard_ambil_pendapatan_7_hari: " . $e->getMessage());
     }
 
-    // Fallback: 7 hari terakhir dengan nominal 0
+    // Fallback: minggu berjalan (Senin s.d. Minggu) dengan nominal 0
+    $seninMingguIni = strtotime('monday this week');
     $fallback = [];
-    for ($i = 6; $i >= 0; $i--) {
+    for ($i = 0; $i < 7; $i++) {
         $fallback[] = [
-            'tanggal'    => date('Y-m-d', strtotime("-$i days")),
+            'tanggal'    => date('Y-m-d', strtotime("+{$i} days", $seninMingguIni)),
             'pendapatan' => 0.0,
         ];
     }
