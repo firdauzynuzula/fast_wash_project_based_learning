@@ -27,7 +27,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-xs sm:text-sm font-semibold text-[#0085ff]">Selamat datang, <?php echo e($userName); ?></p>
             <h1 class="text-xl sm:text-2xl font-extrabold text-[#11315b] tracking-tight">Berikut tugas Anda hari ini</h1>
         </div>
-        <a href="<?php echo $base; ?>transaksi/tambah"
+        <a href="<?php echo $base; ?>pesanan/tambah"
            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0085ff] hover:bg-[#0073e6] text-white font-bold rounded-2xl shadow-md shadow-[#0085ff]/30 hover:shadow-lg transition-all shrink-0 text-sm">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>

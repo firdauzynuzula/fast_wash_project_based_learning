@@ -386,7 +386,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <span class="v">Rp <?php echo $rpEn($totalHarga); ?></span>
             </div>
 
-            <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $pesananPertama['id_pesanan']; ?>" class="dt-nota">Cetak Nota</a>
+            <a href="<?php echo $base; ?>pesanan/nota?id=<?php echo (int) $pesananPertama['id_pesanan']; ?>" class="dt-nota">Cetak Nota</a>
             <a href="<?php echo $base; ?>pesanan" class="dt-semua">Semua Pesanan</a>
         </div>
     </div>

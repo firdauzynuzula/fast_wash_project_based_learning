@@ -123,11 +123,11 @@ try {
     ");
     $stmtCekKode = $pdo->prepare("SELECT 1 FROM pesanan WHERE kode_pesanan = :k");
 
-    // CATATAN: sesuaikan kolom ini dengan tabel riwayat_transaksi kamu
-    // (mis. tambah jumlah_bayar / id_karyawan) -> samakan dengan transaksi/bayar.php
+    $idKaryawanTransaksi = ambil_id_karyawan_sesi($pdo);
+
     $stmtTrx = $pdo->prepare("
-        INSERT INTO riwayat_transaksi (id_pesanan, jumlah_bayar, jenis_pembayaran, status_transaksi, tanggal_bayar)
-        VALUES (:id_pesanan, :jumlah, :jenis, 'lunas', NOW())
+        INSERT INTO riwayat_transaksi (id_karyawan, id_pesanan, jumlah_bayar, jenis_pembayaran, status_transaksi, tanggal_bayar)
+        VALUES (:id_karyawan, :id_pesanan, :jumlah, :jenis, 'lunas', NOW())
     ");
 
     // Cari nomor urut pesanan berikutnya berbasis angka terbesar di kode_pesanan atau id_pesanan
@@ -206,9 +206,10 @@ try {
 
         if ($statusBayar === 'lunas') {
             $stmtTrx->execute([
-                'id_pesanan' => $idPesananSub,
-                'jumlah'     => $it['total'],
-                'jenis'      => $metodeBayar,
+                'id_karyawan' => $idKaryawanTransaksi,
+                'id_pesanan'  => $idPesananSub,
+                'jumlah'      => $it['total'],
+                'jenis'       => $metodeBayar,
             ]);
         }
 

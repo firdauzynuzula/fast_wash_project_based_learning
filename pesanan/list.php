@@ -190,11 +190,11 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                             <td class="py-4 px-6 whitespace-nowrap text-center">
                                 <div class="inline-flex items-center justify-center gap-2">
                                     <?php if ($isLunas && $st === 'diambil'): ?>
-                                        <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
+                                        <a href="<?php echo $base; ?>pesanan/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
                                     <?php else: ?>
                                         <a href="<?php echo $base . $detailPath; ?>?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnStatusStyle; ?>">Status</a>
                                         <?php if ($isLunas): ?>
-                                            <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
+                                            <a href="<?php echo $base; ?>pesanan/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
                                         <?php else: ?>
                                             <button type="button"
                                                     onclick="bukaModalBayar(<?php echo (int) $row['id_pesanan']; ?>, '<?php echo e($row['kode_pesanan']); ?>', '<?php echo e($row['nama_pelanggan']); ?>', <?php echo (float) $row['total_harga']; ?>)"
@@ -266,7 +266,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
             </button>
         </div>
 
-        <form action="<?php echo $base; ?>transaksi/bayar" method="post">
+        <form action="<?php echo $base; ?>pesanan/bayar" method="post">
             <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
             <input type="hidden" name="id_pesanan" id="modalIdPesanan" value="">
 
