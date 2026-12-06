@@ -107,18 +107,30 @@ function laporan_ambil_deret_harian(PDO $pdo, string $mulai, string $akhir): arr
 function laporan_ambil_pendapatan_per_layanan(PDO $pdo, string $mulai, string $akhir): array
 {
     $sql = "
-        SELECT l.id_layanan,
-               l.nama_layanan,
-               l.satuan,
-               COALESCE(SUM(dp.subtotal), 0) AS total_pendapatan,
-               COALESCE(SUM(dp.qty), 0)      AS total_volume
+        SELECT COALESCE(
+                   MIN(l.id_layanan) FILTER (WHERE l.delete_at IS NULL),
+                   MAX(l.id_layanan)
+               ) AS id_layanan,
+               COALESCE(
+                   MAX(l.nama_layanan) FILTER (WHERE l.delete_at IS NULL),
+                   MAX(l.nama_layanan)
+               ) AS nama_layanan,
+               COALESCE(
+                   MAX(l.satuan) FILTER (WHERE l.delete_at IS NULL),
+                   MAX(l.satuan)
+               ) AS satuan,
+               BOOL_OR(l.delete_at IS NULL) AS masih_aktif,
+               COALESCE(SUM(CASE WHEN p.id_pesanan IS NOT NULL THEN dp.subtotal ELSE 0 END), 0) AS total_pendapatan,
+               COALESCE(SUM(CASE WHEN p.id_pesanan IS NOT NULL THEN dp.qty ELSE 0 END), 0)      AS total_volume
           FROM layanan l
           LEFT JOIN detail_pesanan dp ON dp.id_layanan = l.id_layanan
           LEFT JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
                              AND p.status_bayar = 'lunas'
                              AND p.tanggal_pesan::DATE BETWEEN :mulai AND :akhir
-         GROUP BY l.id_layanan, l.nama_layanan, l.satuan
-         ORDER BY total_pendapatan DESC, l.nama_layanan ASC
+         GROUP BY LOWER(TRIM(l.nama_layanan))
+        HAVING BOOL_OR(l.delete_at IS NULL)
+            OR COALESCE(SUM(CASE WHEN p.id_pesanan IS NOT NULL THEN dp.subtotal ELSE 0 END), 0) > 0
+         ORDER BY total_pendapatan DESC, nama_layanan ASC
     ";
 
     $stmt = $pdo->prepare($sql);
@@ -139,6 +151,7 @@ function laporan_ambil_pendapatan_per_layanan(PDO $pdo, string $mulai, string $a
             'id_layanan'       => (int) $item['id_layanan'],
             'nama_layanan'     => $item['nama_layanan'],
             'satuan'           => $item['satuan'] ?? 'kg',
+            'masih_aktif'      => !empty($item['masih_aktif']) && $item['masih_aktif'] !== 'f',
             'total_pendapatan' => $nominal,
             'total_volume'     => (float) $item['total_volume'],
             'persentase'       => $persen,

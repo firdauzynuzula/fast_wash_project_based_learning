@@ -244,11 +244,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                     <?php
                     $warnaMapping = [
-                        'Cuci Kering'    => 'bg-[#059669]',
-                        'Setrika'        => 'bg-[#d97706]',
-                        'Cuci + Setrika' => 'bg-[#0085ff]',
-                        'Cuci Komplit'   => 'bg-[#0085ff]',
-                        'Dry Clean'      => 'bg-purple-600',
+                        'cuci kering'    => 'bg-[#059669]',
+                        'setrika'        => 'bg-[#d97706]',
+                        'cuci + setrika' => 'bg-[#0085ff]',
+                        'cuci komplit'   => 'bg-[#0085ff]',
+                        'dry clean'      => 'bg-purple-600',
                     ];
                     $warnaFallback = ['bg-[#059669]', 'bg-[#d97706]', 'bg-[#0085ff]', 'bg-cyan-600', 'bg-rose-500'];
                     $idx = 0;
@@ -256,13 +256,20 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php foreach ($pendapatanLayanan as $item): ?>
                         <?php
                         $nama = $item['nama_layanan'] ?? '-';
+                        $namaKey = mb_strtolower(trim($nama));
+                        $masihAktif = array_key_exists('masih_aktif', $item) ? (bool) $item['masih_aktif'] : true;
                         $persen = (int) round((float) ($item['persentase'] ?? 0));
-                        $barColor = $warnaMapping[$nama] ?? $warnaFallback[$idx % count($warnaFallback)];
+                        $barColor = $warnaMapping[$namaKey] ?? $warnaFallback[$idx % count($warnaFallback)];
                         $idx++;
                         ?>
                         <li>
                             <div class="flex items-start justify-between gap-3">
-                                <p class="text-[15px] font-semibold text-slate-800"><?= e($nama) ?></p>
+                                <p class="text-[15px] font-semibold text-slate-800">
+                                    <?= e($nama) ?>
+                                    <?php if (!$masihAktif): ?>
+                                        <span class="ms-1.5 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">Diarsipkan</span>
+                                    <?php endif; ?>
+                                </p>
                                 <div class="text-right">
                                     <p class="text-[15px] font-bold text-slate-900"><?= format_rupiah((float) ($item['total_pendapatan'] ?? 0)) ?></p>
                                     <p class="text-xs font-semibold text-slate-400"><?= $persen ?>%</p>
