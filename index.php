@@ -24,16 +24,12 @@ $routes = [
     'pelanggan/list'          => 'pelanggan/list.php',
     'pelanggan/proses_tambah' => 'pelanggan/proses_tambah.php',
 
-    'transaksi/tambah'        => 'transaksi/tambah.php',
-    'transaksi/proses_tambah' => 'transaksi/proses_tambah.php',
-    'transaksi/sukses'        => 'transaksi/sukses.php',
-    'transaksi/nota'          => 'transaksi/nota.php',
-    'transaksi/bayar'         => 'transaksi/bayar.php',
-
     'pesanan'              => 'pesanan/list.php',
     'pesanan/tambah'       => 'pesanan/tambah.php',
     'pesanan/detail'       => 'pesanan/detail.php',
     'pesanan/sukses'       => 'pesanan/sukses.php',
+    'pesanan/nota'         => 'pesanan/nota.php',
+    'pesanan/bayar'        => 'pesanan/bayar.php',
     'pesanan/proses_tambah'=> 'pesanan/proses_tambah.php',
     'pesanan/proses_edit'  => 'pesanan/proses_edit.php',
     'pesanan/proses_undo'  => 'pesanan/proses_undo.php',
@@ -85,10 +81,17 @@ $route = trim($path, '/');
 $depth = substr_count(ltrim($path, '/'), '/');
 $base  = $depth === 0 ? './' : str_repeat('../', $depth);
 
-if (in_array($route, ['transaksi/status', 'transaksi/detail', 'pesanan/status', 'pesanan/list'], true)) {
+$legacyRedirects = [
+    'transaksi/tambah' => 'pesanan/tambah',
+    'transaksi/nota'   => 'pesanan/nota',
+    'transaksi/detail' => 'pesanan/detail',
+    'transaksi/status' => 'pesanan',
+    'pesanan/status'   => 'pesanan',
+    'pesanan/list'     => 'pesanan',
+];
+if (isset($legacyRedirects[$route])) {
     $query = $_SERVER['QUERY_STRING'] ?? '';
-    $target = $route === 'transaksi/detail' ? 'pesanan/detail' : 'pesanan';
-    header('Location: ' . $base . $target . ($query !== '' ? '?' . $query : ''), true, 302);
+    header('Location: ' . $base . $legacyRedirects[$route] . ($query !== '' ? '?' . $query : ''), true, 302);
     exit;
 }
 

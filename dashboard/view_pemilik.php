@@ -32,7 +32,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-xs sm:text-sm font-semibold text-[#0085ff]">Selamat datang, <?php echo e($userName); ?></p>
             <h1 class="text-xl sm:text-2xl font-extrabold text-[#0085ff] tracking-tight">Berikut adalah kinerja Fast Wash hari ini</h1>
         </div>
-        <a href="<?php echo $base; ?>transaksi/tambah"
+        <a href="<?php echo $base; ?>pesanan/tambah"
            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#0085ff] hover:bg-[#0073e6] text-white font-bold rounded-2xl shadow-md shadow-[#0085ff]/30 hover:shadow-lg transition-all shrink-0 text-sm">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
@@ -50,7 +50,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Pesanan</p>
                 <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiPesanan['total'] ?? 0); ?></p>
                 <p class="text-[11px] font-semibold <?php echo e($kpiPesanan['perubahan']['class'] ?? 'text-slate-400'); ?> mt-1">
-                    <?php echo e($kpiPesanan['perubahan']['label'] ?? 'Belum ada data kemarin'); ?>
+                    <?php echo e($kpiPesanan['perubahan']['label'] ?? 'Belum ada pesanan hari ini'); ?>
                 </p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
@@ -66,7 +66,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pendapatan Hari Ini</p>
                 <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo e($kpiPendapatan['nominal'] ?? 'Rp 0'); ?></p>
                 <p class="text-[11px] font-semibold <?php echo e($kpiPendapatan['perubahan']['class'] ?? 'text-slate-400'); ?> mt-1">
-                    <?php echo e($kpiPendapatan['perubahan']['label'] ?? 'Belum ada data kemarin'); ?>
+                    <?php echo e($kpiPendapatan['perubahan']['label'] ?? 'Tidak ada pesanan hari ini'); ?>
                 </p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0 font-bold text-base">
@@ -93,7 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Siap Diambil</p>
                 <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiSiapDiambil['total'] ?? 0); ?></p>
-                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 di serahkan sebelum 17.00'); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 siap diambil'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -112,7 +112,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="shrink-0 flex items-start justify-between pb-2">
                 <div>
                     <h2 class="text-base sm:text-lg font-bold text-slate-800 tracking-tight">Gambaran Pendapatan</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">7 hari terakhir</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Minggu ini (Senin – Minggu)</p>
                 </div>
                 <div class="text-right">
                     <span class="text-base sm:text-lg font-extrabold text-[#0085ff]"><?php echo e($labelTotal7Hari); ?></span>
@@ -231,7 +231,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     colors: '#94a3b8',
                     fontSize: '12px',
                     fontWeight: 500
-                }
+                },
+                rotate: 0,
+                hideOverlappingLabels: false,
+                trim: false,
+                offsetY: 2
             },
             axisBorder: { show: false },
             axisTicks: { show: false }
@@ -242,12 +246,30 @@ document.addEventListener('DOMContentLoaded', function() {
         grid: {
             show: false,
             padding: {
-                left: 10,
-                right: 10,
-                top: 0,
-                bottom: 0
+                left: 30,
+                right: 30,
+                top: 8,
+                bottom: 4
             }
         },
+        responsive: [{
+            breakpoint: 480,
+            options: {
+                xaxis: {
+                    labels: {
+                        style: {
+                            fontSize: '10px'
+                        }
+                    }
+                },
+                grid: {
+                    padding: {
+                        left: 22,
+                        right: 22
+                    }
+                }
+            }
+        }],
         tooltip: {
             theme: 'light',
             y: {

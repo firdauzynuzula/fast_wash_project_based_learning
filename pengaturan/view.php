@@ -229,43 +229,55 @@ require_once __DIR__ . '/../includes/header.php';
         Kelola jenis layanan laundry yang tersedia, atur tarif, satuan, estimasi waktu, dan status layanan sesuai kebutuhan.
     </p>
 
-    <!-- Flowbite Dismissible Alert -->
+    <!-- Flowbite Toast Notification (Pengganti Alert Inline) -->
     <?php if (!empty($flash)): ?>
         <?php
         $tipeFlash = (string) ($flash['tipe'] ?? 'gagal');
         if ($tipeFlash === 'sukses') {
-            $alertClass = 'text-emerald-800 border-emerald-200 bg-emerald-50';
-            $btnCloseClass = 'bg-emerald-50 text-emerald-500 hover:bg-emerald-100 focus:ring-emerald-400';
-            $iconPath = 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z';
+            $toastBorderClass = 'border-emerald-200';
+            $toastIconBg      = 'text-emerald-600 bg-emerald-100';
+            $toastBarClass    = 'bg-emerald-500';
+            $iconPath         = 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z';
         } elseif ($tipeFlash === 'info') {
-            $alertClass = 'text-blue-800 border-blue-200 bg-blue-50';
-            $btnCloseClass = 'bg-blue-50 text-blue-500 hover:bg-blue-100 focus:ring-blue-400';
-            $iconPath = 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z';
+            $toastBorderClass = 'border-blue-200';
+            $toastIconBg      = 'text-[#0085ff] bg-blue-100';
+            $toastBarClass    = 'bg-[#0085ff]';
+            $iconPath         = 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z';
         } else {
-            $alertClass = 'text-rose-800 border-rose-200 bg-rose-50';
-            $btnCloseClass = 'bg-rose-50 text-rose-500 hover:bg-rose-100 focus:ring-rose-400';
-            $iconPath = 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7 4a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-1-9a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0V6a1 1 0 0 0-1-1Z';
+            $toastBorderClass = 'border-rose-200';
+            $toastIconBg      = 'text-rose-600 bg-rose-100';
+            $toastBarClass    = 'bg-rose-500';
+            $iconPath         = 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7 4a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-1-9a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0V6a1 1 0 0 0-1-1Z';
         }
         ?>
-        <div id="alert-layanan"
-             class="flex items-center p-4 mb-6 rounded-2xl border <?php echo $alertClass; ?>"
-             role="alert">
-            <svg class="shrink-0 w-5 h-5 me-3" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="<?php echo $iconPath; ?>" clip-rule="evenodd"/>
-            </svg>
-            <div class="text-sm flex-1">
-                <span class="font-bold"><?php echo e($flash['judul'] ?? 'Informasi'); ?>:</span>
-                <span><?php echo e($flash['pesan'] ?? ''); ?></span>
+        <div id="toast-layanan"
+             data-toast-tipe="<?php echo e($tipeFlash); ?>"
+             class="fixed top-5 right-4 sm:right-5 z-50 w-[calc(100%-2rem)] sm:w-full max-w-sm overflow-hidden bg-white text-slate-600 rounded-2xl shadow-xl border <?php echo $toastBorderClass; ?>"
+             role="alert"
+             aria-live="polite">
+            <div class="flex items-start p-4">
+                <div class="inline-flex items-center justify-center shrink-0 w-9 h-9 rounded-xl <?php echo $toastIconBg; ?>">
+                    <svg class="w-5 h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="<?php echo $iconPath; ?>" clip-rule="evenodd"/>
+                    </svg>
+                </div>
+                <div class="ms-3 text-sm font-normal flex-1 min-w-0">
+                    <div class="font-bold text-slate-900"><?php echo e($flash['judul'] ?? 'Informasi'); ?></div>
+                    <div class="mt-0.5 text-slate-600 leading-relaxed"><?php echo e($flash['pesan'] ?? ''); ?></div>
+                </div>
+                <button type="button"
+                        data-dismiss-target="#toast-layanan"
+                        aria-label="Tutup"
+                        class="ms-2 -mx-1.5 -my-1.5 bg-white text-slate-400 hover:text-slate-900 rounded-xl focus:ring-2 focus:ring-slate-200 p-1.5 hover:bg-slate-100 inline-flex items-center justify-center h-8 w-8 shrink-0 transition-colors cursor-pointer">
+                    <span class="sr-only">Tutup</span>
+                    <svg class="w-3 h-3" aria-hidden="true" fill="none" viewBox="0 0 14 14">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
+                    </svg>
+                </button>
             </div>
-            <button type="button"
-                    data-dismiss-target="#alert-layanan"
-                    aria-label="Tutup"
-                    class="ms-auto -mx-1.5 -my-1.5 rounded-xl focus:ring-2 p-1.5 inline-flex items-center justify-center h-8 w-8 transition-colors cursor-pointer <?php echo $btnCloseClass; ?>">
-                <span class="sr-only">Tutup</span>
-                <svg class="w-3 h-3" aria-hidden="true" fill="none" viewBox="0 0 14 14">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
-                </svg>
-            </button>
+            <div class="h-1 w-full bg-slate-100">
+                <div id="toast-layanan-progress" class="h-full w-full transition-all ease-linear <?php echo $toastBarClass; ?>" style="transition-duration: 5000ms;"></div>
+            </div>
         </div>
     <?php endif; ?>
 
@@ -579,6 +591,48 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+    var toastEl = byId('toast-layanan');
+    if (toastEl) {
+        var progressEl  = byId('toast-layanan-progress');
+        var closeBtn    = toastEl.querySelector('[data-dismiss-target="#toast-layanan"]');
+        var autoTimer   = null;
+
+        function tutupToast() {
+            if (window.FlowbiteInstances && typeof window.FlowbiteInstances.getInstance === 'function') {
+                var inst = window.FlowbiteInstances.getInstance('Dismiss', 'toast-layanan');
+                if (inst && typeof inst.hide === 'function') {
+                    inst.hide();
+                    return;
+                }
+            }
+            if (closeBtn) {
+                closeBtn.click();
+            } else {
+                toastEl.classList.add('hidden');
+            }
+        }
+
+        function mulaiAutoTutup() {
+            clearTimeout(autoTimer);
+            if (progressEl) {
+                progressEl.style.transitionDuration = '5000ms';
+                requestAnimationFrame(function () {
+                    progressEl.style.width = '0%';
+                });
+            }
+            autoTimer = setTimeout(tutupToast, 5000);
+        }
+
+        toastEl.addEventListener('mouseenter', function () {
+            clearTimeout(autoTimer);
+            if (progressEl) {
+                progressEl.style.transitionDuration = '0ms';
+                progressEl.style.width = '100%';
+            }
+        });
+        toastEl.addEventListener('mouseleave', mulaiAutoTutup);
+        mulaiAutoTutup();
+    }
 });
 </script>
 

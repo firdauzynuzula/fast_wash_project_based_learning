@@ -25,13 +25,17 @@ SELECT
         AND COALESCE(estimasi_selesai, waktu_selesai)::TIME <= TIME '17:00:00')    AS siap_diambil_sebelum_17;
 
 -- =====================================================================
--- 2. VIEW DASBOR: GRAFIK PENDAPATAN 7 HARI TERAKHIR
+-- 2. VIEW DASBOR: GRAFIK PENDAPATAN MINGGU BERJALAN (SENIN - MINGGU)
 -- Menyuplai grafik garis pendapatan di dasbor
 -- =====================================================================
 CREATE OR REPLACE VIEW v_pendapatan_7_hari AS
 SELECT d::DATE AS tanggal,
        COALESCE(SUM(t.jumlah_bayar), 0) AS pendapatan
-  FROM GENERATE_SERIES(CURRENT_DATE - 6, CURRENT_DATE, INTERVAL '1 day') d
+  FROM GENERATE_SERIES(
+           DATE_TRUNC('week', CURRENT_DATE)::DATE,
+           (DATE_TRUNC('week', CURRENT_DATE)::DATE + INTERVAL '6 days')::DATE,
+           INTERVAL '1 day'
+       ) d
   LEFT JOIN riwayat_transaksi t
          ON t.status_transaksi = 'lunas' AND t.tanggal_bayar::DATE = d::DATE
  GROUP BY d

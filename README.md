@@ -129,17 +129,13 @@ fast-wash-pbl/
 │   ├── tambah.php                  # Form input pesanan baru kasir
 │   ├── detail.php                  # Halaman detail pesanan & kontrol alur pengerjaan
 │   ├── sukses.php                  # Halaman konfirmasi setelah pesanan berhasil dibuat
+│   ├── nota.php                    # Struk kasir & tombol kirim tautan WhatsApp
+│   ├── bayar.php                   # Handler pelunasan pesanan dari daftar pesanan
 │   ├── proses_tambah.php           # Handler simpan pesanan & generate token nota
 │   ├── proses_tambah_pelanggan.php # Handler tambah pelanggan cepat dari form pesanan
 │   ├── proses_edit.php             # Handler perbaikan data pesanan
 │   ├── proses_undo.php             # Handler pembatalan status (mundur 1 tahap)
 │   └── hapus.php                   # Penghapusan pesanan
-├── transaksi/                      # Modul Transaksi & Kasir
-│   ├── tambah.php                  # Form input transaksi
-│   ├── proses_tambah.php           # Handler simpan transaksi
-│   ├── sukses.php                  # Halaman konfirmasi transaksi
-│   ├── bayar.php                   # Antarmuka pembayaran langsung pesanan
-│   └── nota.php                    # Struk thermal kasir & tombol kirim WhatsApp
 ├── pelanggan/                      # Modul Pelanggan & Nota Digital
 │   ├── list.php                    # Manajemen & daftar master data pelanggan
 │   ├── proses_tambah.php           # Handler simpan pelanggan baru
@@ -243,8 +239,8 @@ Seluruh lalu lintas URL diatur secara terpusat oleh `index.php`. Berkat file kon
 | `/pesanan` | `pesanan/list.php` | Karyawan & Pemilik | Daftar seluruh pesanan laundry |
 | `/pesanan/tambah` | `pesanan/tambah.php` | Karyawan & Pemilik | Form tambah pesanan cucian baru |
 | `/pesanan/detail` | `pesanan/detail.php` | Karyawan & Pemilik | Detail pesanan, riwayat status & aksi kasir |
-| `/transaksi/bayar` | `transaksi/bayar.php` | Karyawan & Pemilik | Form pembayaran transaksi |
-| `/transaksi/nota` | `transaksi/nota.php` | Karyawan & Pemilik | Cetak struk kasir & kirim tautan WhatsApp |
+| `/pesanan/nota` | `pesanan/nota.php` | Karyawan & Pemilik | Cetak struk kasir & kirim tautan WhatsApp |
+| `/pesanan/bayar` | `pesanan/bayar.php` | Karyawan & Pemilik | Pelunasan tagihan pesanan dari daftar pesanan |
 | `/pelanggan/list` | `pelanggan/list.php` | Karyawan & Pemilik | Manajemen data pelanggan |
 | `/pembayaran` | `pembayaran/index.php` | Karyawan & Pemilik | Riwayat pembayaran & daftar tagihan |
 | `/laporan` | `laporan/index.php` | **Khusus Pemilik** | Analitik omzet, grafik pendapatan & keuangan |

@@ -244,3 +244,90 @@ function absensi_daftar_riwayat(PDO $pdo, int $idKaryawan, string $q = '', strin
 
     return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 }
+
+/**
+ * Membangun klausa WHERE dan parameter prepared statement untuk query rekap absensi.
+ *
+ * @return array{where: string, params: array<string, string>}
+ */
+function absensi_rekap_filter_where(string $cari = '', string $status = ''): array
+{
+    $conditions = [];
+    $params     = [];
+
+    $cari = trim($cari);
+    if ($cari !== '') {
+        $conditions[]    = 'nama_karyawan ILIKE :cari';
+        $params[':cari'] = '%' . $cari . '%';
+    }
+
+    $validStatus = ['hadir', 'terlambat', 'izin', 'sakit', 'alpha'];
+    $statusNorm  = strtolower(trim($status));
+    if ($statusNorm !== '' && in_array($statusNorm, $validStatus, true)) {
+        $conditions[]      = 'LOWER(status) = :status';
+        $params[':status'] = $statusNorm;
+    }
+
+    return [
+        'where'  => empty($conditions) ? '' : 'WHERE ' . implode(' AND ', $conditions),
+        'params' => $params,
+    ];
+}
+
+/**
+ * Menghitung total baris rekap absensi seluruh karyawan dari view v_laporan_absensi.
+ */
+function absensi_rekap_hitung(PDO $pdo, string $cari = '', string $status = ''): int
+{
+    $filter = absensi_rekap_filter_where($cari, $status);
+    $sql    = "SELECT COUNT(*) FROM v_laporan_absensi {$filter['where']}";
+    $stmt   = $pdo->prepare($sql);
+    $stmt->execute($filter['params']);
+
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * Mengambil daftar rekap absensi seluruh karyawan terpaginasi dari view v_laporan_absensi.
+ */
+function absensi_rekap_daftar(
+    PDO $pdo,
+    string $cari = '',
+    string $status = '',
+    int $limit = 6,
+    int $offset = 0
+): array {
+    $filter = absensi_rekap_filter_where($cari, $status);
+    $sql    = "SELECT id_absensi, tanggal, nama_karyawan, jam_masuk, jam_pulang, status
+                 FROM v_laporan_absensi
+                 {$filter['where']}
+             ORDER BY tanggal DESC, nama_karyawan ASC, id_absensi DESC
+                LIMIT :limit OFFSET :offset";
+
+    $stmt = $pdo->prepare($sql);
+    foreach ($filter['params'] as $key => $val) {
+        $stmt->bindValue($key, $val);
+    }
+    $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
+    $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+}
+
+/**
+ * Mengambil seluruh baris rekap absensi sesuai filter aktif untuk keperluan ekspor CSV.
+ */
+function absensi_rekap_ekspor(PDO $pdo, string $cari = '', string $status = ''): array
+{
+    $filter = absensi_rekap_filter_where($cari, $status);
+    $sql    = "SELECT id_absensi, tanggal, nama_karyawan, jam_masuk, jam_pulang, status
+                 FROM v_laporan_absensi
+                 {$filter['where']}
+             ORDER BY tanggal DESC, nama_karyawan ASC, id_absensi DESC";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($filter['params']);
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+}

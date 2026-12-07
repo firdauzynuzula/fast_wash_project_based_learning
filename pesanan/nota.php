@@ -3,6 +3,12 @@ $title = 'Nota Pesanan';
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 
+$role = $_SESSION['role'] ?? '';
+if (!in_array($role, ['pemilik', 'karyawan', 'admin'], true)) {
+    header('Location: ' . $base);
+    exit;
+}
+
 $id = (int) ($_GET['id'] ?? 0);
 if ($id <= 0) {
     header('Location: ' . $base . 'pesanan');
