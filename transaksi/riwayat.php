@@ -22,16 +22,16 @@ $sql = "
            p.waktu_selesai,
            t.jenis_pembayaran,
            t.tanggal_bayar,
-           (SELECT string_agg(l.nama_layanan || ' (' || d.qty || ' ' || l.satuan || ')', ', ')
+           (SELECT string_agg(l.nama_layanan || ' (' || d.qty || ' ' || l.satuan || ')', ', ' ORDER BY d.id_detail_pesanan)
               FROM detail_pesanan d
               JOIN layanan l ON l.id_layanan = d.id_layanan
              WHERE d.id_pesanan = p.id_pesanan) AS rincian_layanan
       FROM pesanan p
-      JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+      JOIN pengguna pl ON pl.id_pengguna = p.id_pelanggan
       LEFT JOIN LATERAL (
           SELECT x.jenis_pembayaran, x.tanggal_bayar
             FROM riwayat_transaksi x
-           WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'valid'
+           WHERE x.id_pesanan = p.id_pesanan AND x.status_transaksi = 'lunas'
            ORDER BY x.tanggal_bayar DESC
            LIMIT 1
       ) t ON true

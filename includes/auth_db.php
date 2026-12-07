@@ -16,7 +16,7 @@ function normalisasi_telepon(string $tel): string
 }
 
 /**
- * Cari pengguna berdasarkan email atau nomor telepon dari view v_login_identitas.
+ * Cari pengguna berdasarkan email atau nomor telepon.
  */
 function cari_pengguna_login(PDO $pdo, string $identitas, string $role): ?array
 {
@@ -26,10 +26,12 @@ function cari_pengguna_login(PDO $pdo, string $identitas, string $role): ?array
 
     $tel = normalisasi_telepon($identitas);
 
-    $sql = "SELECT id_pengguna, email, no_telepon, password_hash, role, is_active, nama
-              FROM v_login_identitas
-             WHERE role = :role
-               AND (LOWER(email) = LOWER(:identitas) OR no_telepon = :telepon)
+    $sql = "SELECT u.id_pengguna, u.email, u.no_telepon, u.password_hash,
+                   r.nama_role AS role, u.is_active, u.nama
+              FROM pengguna u
+              JOIN role r ON r.id_role = u.id_role
+             WHERE r.nama_role = :role
+               AND (LOWER(u.email) = LOWER(:identitas) OR u.no_telepon = :telepon)
              LIMIT 1";
 
     $stmt = $pdo->prepare($sql);
@@ -100,15 +102,23 @@ function mulai_sesi(PDO $pdo, array $user, bool $ingat = false): void
     ]);
 
     $idSesion = (int) $stmt->fetchColumn();
-    $_SESSION['id_sesion'] = $idSesion;
+    $_SESSION['id_sesion']   = $idSesion;
+    $_SESSION['id_karyawan'] = (int) $user['id_pengguna'];
 
-    // Jika role karyawan, simpan id_karyawan dan lakukan check-in otomatis
+    // Catat log masuk untuk karyawan (absensi tercatat otomatis via sesi_login)
     if ($user['role'] === 'karyawan') {
-        require_once dirname(__DIR__) . '/absensi/model.php';
-        $idKaryawan = absensi_ambil_id_karyawan($pdo, (int) $user['id_pengguna']);
-        if ($idKaryawan) {
-            $_SESSION['id_karyawan'] = $idKaryawan;
-            absensi_checkin_otomatis($pdo, $idKaryawan, (int) $user['id_pengguna']);
+        try {
+            $logStmt = $pdo->prepare("
+                INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
+                VALUES (:u, NOW(), 'Operasional', 'ABSENSI_MASUK', :d, :ip)
+            ");
+            $logStmt->execute([
+                ':u'  => (int) $user['id_pengguna'],
+                ':d'  => 'Presensi masuk tercatat otomatis saat login pukul ' . date('H:i'),
+                ':ip' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+            ]);
+        } catch (Throwable $e) {
+            error_log('Gagal mencatat log login karyawan: ' . $e->getMessage());
         }
     }
 
@@ -153,15 +163,16 @@ function pulihkan_dari_cookie(PDO $pdo): bool
     }
 
     $sql = "SELECT s.id_sesion, s.token_hash, s.waktu_kadaluarsa, s.ingat_saya,
-                   v.id_pengguna, v.email, v.role, v.is_active, v.nama
+                   u.id_pengguna, u.email, r.nama_role AS role, u.is_active, u.nama
               FROM sesi_login s
-              JOIN v_login_identitas v ON v.id_pengguna = s.id_pengguna
+              JOIN pengguna u ON u.id_pengguna = s.id_pengguna
+              JOIN role r ON r.id_role = u.id_role
              WHERE s.id_sesion = :id_sesion
                AND s.waktu_logout IS NULL
                AND s.waktu_kadaluarsa > NOW()
                AND s.ingat_saya = TRUE
-               AND v.is_active = TRUE
-               AND v.role IN ('pemilik', 'karyawan')
+               AND u.is_active = TRUE
+               AND r.nama_role IN ('pemilik', 'karyawan')
              LIMIT 1";
 
     $stmt = $pdo->prepare($sql);
@@ -182,21 +193,12 @@ function pulihkan_dari_cookie(PDO $pdo): bool
 
     // Token valid -> isi sesi
     session_regenerate_id(true);
-    $_SESSION['user_id']   = (int) $sesi['id_pengguna'];
-    $_SESSION['nama']      = $sesi['nama'];
-    $_SESSION['role']      = $sesi['role'];
-    $_SESSION['email']     = $sesi['email'];
-    $_SESSION['id_sesion'] = (int) $sesi['id_sesion'];
-
-    // Jika role karyawan, simpan id_karyawan dan lakukan check-in otomatis pada hari baru
-    if ($sesi['role'] === 'karyawan') {
-        require_once dirname(__DIR__) . '/absensi/model.php';
-        $idKaryawan = absensi_ambil_id_karyawan($pdo, (int) $sesi['id_pengguna']);
-        if ($idKaryawan) {
-            $_SESSION['id_karyawan'] = $idKaryawan;
-            absensi_checkin_otomatis($pdo, $idKaryawan, (int) $sesi['id_pengguna']);
-        }
-    }
+    $_SESSION['user_id']     = (int) $sesi['id_pengguna'];
+    $_SESSION['nama']        = $sesi['nama'];
+    $_SESSION['role']        = $sesi['role'];
+    $_SESSION['email']       = $sesi['email'];
+    $_SESSION['id_sesion']   = (int) $sesi['id_sesion'];
+    $_SESSION['id_karyawan'] = (int) $sesi['id_pengguna'];
 
     return true;
 }
@@ -235,7 +237,7 @@ function akhiri_sesi(PDO $pdo): void
 }
 
 /**
- * Daftarkan staf karyawan baru secara atomik ke tabel karyawan dan pengguna.
+ * Daftarkan staf karyawan baru ke tabel pengguna dengan role 'karyawan'.
  *
  * @return array{success: bool, message: string, id_pengguna?: int, id_karyawan?: int}
  */
@@ -264,51 +266,43 @@ function daftarkan_karyawan(PDO $pdo, string $nama, string $email, string $telep
         return ['success' => false, 'message' => 'Alamat email sudah terdaftar. Silakan gunakan email lain atau masuk.'];
     }
 
-    // 2. Cek apakah nomor telepon sudah terdaftar di tabel karyawan
-    $stmtCekTel = $pdo->prepare("SELECT 1 FROM karyawan WHERE no_telepon = :tel LIMIT 1");
+    // 2. Cek apakah nomor telepon sudah terdaftar di tabel pengguna
+    $stmtCekTel = $pdo->prepare("SELECT 1 FROM pengguna WHERE no_telepon = :tel LIMIT 1");
     $stmtCekTel->execute([':tel' => $tel]);
     if ($stmtCekTel->fetch()) {
-        return ['success' => false, 'message' => 'Nomor WhatsApp / telepon sudah terdaftar sebagai staf karyawan.'];
+        return ['success' => false, 'message' => 'Nomor WhatsApp / telepon sudah terdaftar.'];
     }
 
-    // 3. Simpan data secara atomik menggunakan transaksi DB
+    // 3. Simpan data ke tabel pengguna dengan id_role karyawan
     try {
-        $pdo->beginTransaction();
+        $idRole = (int) $pdo->query("SELECT id_role FROM role WHERE nama_role = 'karyawan' LIMIT 1")->fetchColumn();
+        if ($idRole <= 0) {
+            $idRole = 2;
+        }
 
-        // Simpan profil ke tabel karyawan
-        $stmtK = $pdo->prepare("INSERT INTO karyawan (nama, no_telepon, status_aktif) VALUES (:nama, :telepon, TRUE) RETURNING id_karyawan");
-        $stmtK->execute([
-            ':nama'    => $nama,
-            ':telepon' => $tel,
-        ]);
-        $idKaryawan = (int) $stmtK->fetchColumn();
-
-        // Enkripsi kata sandi dengan bcrypt
         $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 
-        // Simpan akun ke tabel pengguna dengan role = 'karyawan'
-        $stmtU = $pdo->prepare("INSERT INTO pengguna (id_karyawan, email, password_hash, role, is_active, waktu_dibuat, waktu_setuju_ketentuan)
-                                VALUES (:id_karyawan, :email, :password_hash, 'karyawan', TRUE, NOW(), NOW())
-                                RETURNING id_pengguna");
+        $stmtU = $pdo->prepare("
+            INSERT INTO pengguna (id_role, nama, no_telepon, email, password_hash, is_active, waktu_dibuat, waktu_setuju_ketentuan)
+            VALUES (:id_role, :nama, :telepon, :email, :password_hash, TRUE, NOW(), NOW())
+            RETURNING id_pengguna
+        ");
         $stmtU->execute([
-            ':id_karyawan'   => $idKaryawan,
+            ':id_role'       => $idRole,
+            ':nama'          => $nama,
+            ':telepon'       => $tel,
             ':email'         => $email,
             ':password_hash' => $passwordHash,
         ]);
         $idPengguna = (int) $stmtU->fetchColumn();
 
-        $pdo->commit();
-
         return [
             'success'     => true,
             'message'     => 'Pendaftaran akun karyawan berhasil! Silakan masuk dengan akun baru Anda.',
             'id_pengguna' => $idPengguna,
-            'id_karyawan' => $idKaryawan,
+            'id_karyawan' => $idPengguna,
         ];
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
         error_log("Gagal mendaftarkan karyawan: " . $e->getMessage());
         return [
             'success' => false,
@@ -330,12 +324,12 @@ function buat_token_reset_password(PDO $pdo, string $email): ?array
         return null;
     }
 
-    // Cari pengguna aktif pemilik atau karyawan dari view identitas
-    $sqlUser = "SELECT id_pengguna, email, role, is_active, nama
-                  FROM v_login_identitas
-                 WHERE LOWER(email) = LOWER(:email)
-                   AND role IN ('pemilik', 'karyawan')
-                   AND is_active = TRUE
+    $sqlUser = "SELECT u.id_pengguna, u.email, r.nama_role AS role, u.is_active, u.nama
+                  FROM pengguna u
+                  JOIN role r ON r.id_role = u.id_role
+                 WHERE LOWER(u.email) = LOWER(:email)
+                   AND r.nama_role IN ('pemilik', 'karyawan')
+                   AND u.is_active = TRUE
                  LIMIT 1";
 
     $stmtUser = $pdo->prepare($sqlUser);
@@ -394,16 +388,15 @@ function validasi_token_reset(PDO $pdo, string $token): ?array
     $tokenHash = hash('sha256', $token);
 
     $sql = "SELECT r.id_reset_password, r.id_pengguna, r.waktu_kadaluarsa, r.waktu_dipakai,
-                   u.email, u.role, u.is_active,
-                   v.nama
+                   u.email, ro.nama_role AS role, u.is_active, u.nama
               FROM reset_password r
               JOIN pengguna u ON u.id_pengguna = r.id_pengguna
-              LEFT JOIN v_login_identitas v ON v.id_pengguna = u.id_pengguna
+              JOIN role ro ON ro.id_role = u.id_role
              WHERE r.token_hash = :hash
                AND r.waktu_dipakai IS NULL
                AND r.waktu_kadaluarsa > NOW()
                AND u.is_active = TRUE
-               AND u.role IN ('pemilik', 'karyawan')
+               AND ro.nama_role IN ('pemilik', 'karyawan')
              LIMIT 1";
 
     $stmt = $pdo->prepare($sql);

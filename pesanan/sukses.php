@@ -17,14 +17,22 @@ $stmt = $pdo->prepare(
     "SELECT p.id_pesanan, p.kode_pesanan, p.total_harga,
             p.status_bayar, p.catatan, p.tanggal_pesan,
             pl.nama AS nama_pelanggan,
-            k.nama AS nama_karyawan,
-            (SELECT string_agg(l.nama_layanan, ', ')
+            COALESCE((
+                SELECT u.nama
+                  FROM riwayat_status_pesanan rsp
+                  JOIN pengguna u ON u.id_pengguna = rsp.id_karyawan
+                 WHERE rsp.id_pesanan = p.id_pesanan
+                 ORDER BY rsp.waktu ASC, rsp.id_riwayat_status_pesanan ASC
+                 LIMIT 1
+            ), '-') AS nama_karyawan,
+            (SELECT string_agg(l.nama_layanan, ', ' ORDER BY d.id_detail_pesanan)
                FROM detail_pesanan d JOIN layanan l ON l.id_layanan = d.id_layanan
-              WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
-            (SELECT COALESCE(SUM(d.qty), 0) FROM detail_pesanan d WHERE d.id_pesanan = p.id_pesanan) AS total_qty
+              WHERE d.id_pesanan = p.id_pesanan AND l.satuan <> 'paket') AS nama_layanan,
+            (SELECT COALESCE(SUM(CASE WHEN l.satuan <> 'paket' THEN d.qty ELSE 0 END), 0)
+               FROM detail_pesanan d JOIN layanan l ON l.id_layanan = d.id_layanan
+              WHERE d.id_pesanan = p.id_pesanan) AS total_qty
        FROM pesanan p
-       JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-       LEFT JOIN karyawan k ON k.id_karyawan = p.id_karyawan
+       JOIN pengguna pl ON pl.id_pengguna = p.id_pelanggan
       WHERE p.id_pesanan IN ($placeholders)
       ORDER BY p.id_pesanan ASC"
 );

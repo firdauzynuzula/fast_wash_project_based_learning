@@ -17,7 +17,7 @@ $cari         = trim($_GET['cari'] ?? '');
 $filterStatus = trim($_GET['status'] ?? '');
 $filterBayar  = trim($_GET['bayar'] ?? '');
 
-// Pagination (5 baris per halaman, sesuai desain)
+// Pagination (5 transaksi per halaman, sesuai desain)
 $halamanDiminta = max(1, (int) ($_GET['page'] ?? 1));
 $limit          = 5;
 
@@ -25,51 +25,91 @@ $sqlWhere = " WHERE 1=1";
 $params = [];
 
 if ($cari !== '') {
-    $sqlWhere .= " AND (p.kode_pesanan ILIKE :cari OR pl.nama ILIKE :cari OR pl.no_telepon ILIKE :cari)";
-    $params['cari'] = '%' . $cari . '%';
+    $sqlWhere .= " AND (
+        pl.nama ILIKE :cari_nama
+        OR pl.no_telepon ILIKE :cari_telepon
+        OR ('TRX-' || LPAD(gp.id_grup_pesanan::TEXT, 6, '0')) ILIKE :cari_transaksi
+        OR EXISTS (
+            SELECT 1 FROM pesanan pc
+             WHERE pc.id_grup_pesanan = gp.id_grup_pesanan
+               AND pc.kode_pesanan ILIKE :cari_kode
+        )
+    )";
+    $cariValue = '%' . $cari . '%';
+    $params['cari_nama'] = $cariValue;
+    $params['cari_telepon'] = $cariValue;
+    $params['cari_transaksi'] = $cariValue;
+    $params['cari_kode'] = $cariValue;
 }
 if ($filterStatus !== '' && in_array($filterStatus, ['diterima', 'diproses', 'selesai', 'diambil'], true)) {
-    $sqlWhere .= " AND p.status = :status";
+    $sqlWhere .= " AND EXISTS (
+        SELECT 1 FROM pesanan ps
+         WHERE ps.id_grup_pesanan = gp.id_grup_pesanan
+           AND ps.status = :status
+    )";
     $params['status'] = $filterStatus;
 }
-if ($filterBayar !== '' && in_array($filterBayar, ['lunas', 'belum_lunas'], true)) {
-    $sqlWhere .= " AND p.status_bayar = :bayar";
+if ($filterBayar !== '' && in_array($filterBayar, ['lunas', 'belum_lunas', 'sebagian'], true)) {
+    $sqlWhere .= " AND (
+        SELECT CASE
+            WHEN BOOL_AND(ps.status_bayar = 'lunas') THEN 'lunas'
+            WHEN BOOL_AND(ps.status_bayar = 'belum_lunas') THEN 'belum_lunas'
+            ELSE 'sebagian'
+        END
+          FROM pesanan ps
+         WHERE ps.id_grup_pesanan = gp.id_grup_pesanan
+    ) = :bayar";
     $params['bayar'] = $filterBayar;
 }
 
-$stmtCount = $pdo->prepare("SELECT COUNT(*) FROM pesanan p JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan" . $sqlWhere);
+$stmtCount = $pdo->prepare("
+    SELECT COUNT(*)
+      FROM grup_pesanan gp
+      JOIN pengguna pl ON pl.id_pengguna = gp.id_pelanggan
+    {$sqlWhere}
+");
 $stmtCount->execute($params);
-$totalPesanan = (int) $stmtCount->fetchColumn();
-$totalHalaman = max(1, (int) ceil($totalPesanan / $limit));
+$totalTransaksi = (int) $stmtCount->fetchColumn();
+$totalHalaman = max(1, (int) ceil($totalTransaksi / $limit));
 $halamanAktif = min($halamanDiminta, $totalHalaman);
 $offset       = ($halamanAktif - 1) * $limit;
 
-$sql = "SELECT p.id_pesanan,
-               p.kode_pesanan,
+$sql = "SELECT MIN(p.id_pesanan) AS id_pesanan,
+               gp.id_grup_pesanan,
+               COUNT(*) AS jumlah_pesanan,
                pl.nama AS nama_pelanggan,
-               p.status AS progres_cucian,
-               p.status_bayar AS status_pembayaran,
-               GREATEST(0, p.total_harga - COALESCE((
-                   SELECT SUM(t.jumlah_bayar)
-                     FROM riwayat_transaksi t
-                    WHERE t.id_pesanan = p.id_pesanan
-                      AND t.status_transaksi = 'valid'
-               ), 0)) AS total_tagihan,
-               CASE WHEN NOT EXISTS (
+               CASE WHEN COUNT(DISTINCT p.status) = 1 THEN MIN(p.status) ELSE 'campuran' END AS progres_cucian,
+               CASE
+                   WHEN BOOL_AND(p.status_bayar = 'lunas') THEN 'lunas'
+                   WHEN BOOL_AND(p.status_bayar = 'belum_lunas') THEN 'belum_lunas'
+                   ELSE 'sebagian'
+               END AS status_pembayaran,
+               SUM(GREATEST(0, p.total_harga - COALESCE(bayar.total_dibayar, 0))) AS total_tagihan,
+               BOOL_AND(p.status_bayar = 'lunas') AS is_lunas,
+               BOOL_OR(EXISTS (
                    SELECT 1
-                     FROM pesanan p2
-                    WHERE p2.id_pelanggan = p.id_pelanggan
-                      AND p2.tanggal_pesan = p.tanggal_pesan
-                      AND p2.status <> 'selesai'
-               ) THEN 1 ELSE 0 END AS semua_selesai
-          FROM pesanan p
-          JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+                     FROM detail_pesanan d
+                     JOIN layanan l ON l.id_layanan = d.id_layanan
+                    WHERE d.id_pesanan = p.id_pesanan
+                      AND l.satuan = 'paket'
+                      AND l.nama_layanan ILIKE '%Cepat%'
+               )) AS is_cepat
+          FROM grup_pesanan gp
+          JOIN pengguna pl ON pl.id_pengguna = gp.id_pelanggan
+          JOIN pesanan p ON p.id_grup_pesanan = gp.id_grup_pesanan
+          LEFT JOIN LATERAL (
+              SELECT SUM(t.jumlah_bayar) AS total_dibayar
+                FROM riwayat_transaksi t
+               WHERE t.id_pesanan = p.id_pesanan
+                 AND t.status_transaksi = 'lunas'
+          ) bayar ON TRUE
           {$sqlWhere}
-         ORDER BY p.tanggal_pesan DESC, p.id_pesanan DESC
+         GROUP BY gp.id_grup_pesanan, pl.nama
+         ORDER BY gp.tanggal_transaksi DESC, gp.id_grup_pesanan DESC
          LIMIT {$limit} OFFSET {$offset}";
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
-$daftarPesanan = $stmt->fetchAll();
+$daftarTransaksi = $stmt->fetchAll();
 
 $flashSukses = $_SESSION['flash_sukses'] ?? null;
 $flashError  = $_SESSION['flash_error'] ?? null;
@@ -113,7 +153,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
         <div style="position: absolute; top: 0; bottom: 0; left: 14px; display: flex; align-items: center; pointer-events: none;">
             <svg width="16" height="16" fill="none" stroke="#9CA3AF" stroke-width="2" viewBox="0 0 24 24" style="display:block;"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/></svg>
         </div>
-        <input type="text" name="cari" value="<?php echo e($cari); ?>" placeholder="Cari Nama Pelanggan / Kode Pesanan"
+        <input type="text" name="cari" value="<?php echo e($cari); ?>" placeholder="Cari Pelanggan / Kode Transaksi / Pesanan"
                style="<?php echo $styleKotak; ?> width: 100%; padding: 0 16px 0 40px;">
     </div>
 
@@ -133,6 +173,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
         <select name="bayar" onchange="this.form.submit()" style="<?php echo $styleSelect; ?> width: 100%; white-space: nowrap;">
             <option value="">Status Pembayaran</option>
             <option value="belum_lunas" <?php echo $filterBayar === 'belum_lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
+            <option value="sebagian" <?php echo $filterBayar === 'sebagian' ? 'selected' : ''; ?>>Sebagian</option>
             <option value="lunas" <?php echo $filterBayar === 'lunas' ? 'selected' : ''; ?>>Lunas</option>
         </select>
         <div style="position: absolute; top: 0; bottom: 0; right: 14px; display: flex; align-items: center; pointer-events: none;"><?php echo $iconChevron; ?></div>
@@ -156,7 +197,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
         <table class="w-full text-left text-sm text-slate-600 border-collapse">
             <thead class="bg-[#0085ff] text-white text-sm">
                 <tr>
-                    <th scope="col" class="py-4 px-6 font-medium">Kode</th>
+                    <th scope="col" class="py-4 px-6 font-medium">ID Transaksi</th>
                     <th scope="col" class="py-4 px-6 font-medium">Nama Pelanggan</th>
                     <th scope="col" class="py-4 px-6 font-medium text-center">Progres Cucian</th>
                     <th scope="col" class="py-4 px-6 font-medium text-center whitespace-nowrap">Status Pembayaran</th>
@@ -164,7 +205,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
-                <?php if (empty($daftarPesanan)): ?>
+                <?php if (empty($daftarTransaksi)): ?>
                     <tr>
                         <td colspan="5" class="py-16 text-center text-slate-400">
                             <p class="font-medium text-slate-600 text-base">Tidak ada pesanan ditemukan</p>
@@ -172,26 +213,36 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                         </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($daftarPesanan as $row): ?>
+                    <?php foreach ($daftarTransaksi as $row): ?>
                         <?php
                         $st      = strtolower($row['progres_cucian']);
                         $isLunas = ($row['status_pembayaran'] === 'lunas');
-                        $semuaSelesai = (int) $row['semua_selesai'] === 1;
+                        $isCepat = !empty($row['is_cepat']);
 
                         $badgeProgres = match ($st) {
                             'diterima' => ['Diterima', 'border border-blue-200 text-sky-600 bg-sky-50'],
                             'diproses' => ['Diproses', 'border border-blue-200 text-sky-600 bg-sky-50'],
                             'selesai'  => ['Selesai',  'border border-blue-300 text-blue-700 bg-blue-50'],
                             'diambil'  => ['Diambil',  'border border-emerald-200 text-emerald-700 bg-emerald-50'],
+                            'campuran' => ['Campuran', 'border border-violet-200 text-violet-700 bg-violet-50'],
                             default    => [ucfirst($st), 'border border-slate-200 text-slate-600 bg-slate-50'],
                         };
-                        $badgeBayar = $isLunas
-                            ? ['Lunas', 'border border-emerald-200 text-emerald-700 bg-emerald-50']
-                            : ['Belum Lunas', 'border border-amber-200 text-amber-600 bg-amber-50'];
+                        $badgeBayar = match ($row['status_pembayaran']) {
+                            'lunas' => ['Lunas', 'border border-emerald-200 text-emerald-700 bg-emerald-50'],
+                            'sebagian' => ['Sebagian', 'border border-blue-200 text-blue-700 bg-blue-50'],
+                            default => ['Belum Lunas', 'border border-amber-200 text-amber-600 bg-amber-50'],
+                        };
+                        $kodeTransaksi = 'TRX-' . str_pad((string) $row['id_grup_pesanan'], 6, '0', STR_PAD_LEFT);
                         ?>
                         <tr class="hover:bg-slate-50/60 transition-colors">
                             <td class="py-4 px-6 whitespace-nowrap font-medium text-[#0a5cc7]">
-                                <a href="<?php echo $base . $detailPath; ?>?id=<?php echo (int) $row['id_pesanan']; ?>" class="hover:underline"><?php echo e($row['kode_pesanan']); ?></a>
+                                <a href="<?php echo $base . $detailPath; ?>?id=<?php echo (int) $row['id_pesanan']; ?>" class="hover:underline"><?php echo e($kodeTransaksi); ?></a>
+                                <span class="ml-1.5 inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                                    <?php echo (int) $row['jumlah_pesanan']; ?> pesanan
+                                </span>
+                                <?php if ($isCepat): ?>
+                                    <span class="ml-1.5 inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Kilat</span>
+                                <?php endif; ?>
                             </td>
                             <td class="py-4 px-6 whitespace-nowrap font-medium text-slate-800"><?php echo e($row['nama_pelanggan']); ?></td>
                             <td class="py-4 px-6 whitespace-nowrap text-center">
@@ -202,17 +253,13 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                             </td>
                             <td class="py-4 px-6 whitespace-nowrap text-center">
                                 <div class="inline-flex items-center justify-center gap-2">
-                                    <?php if ($isLunas && $st === 'diambil'): ?>
+                                    <a href="<?php echo $base . $detailPath; ?>?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnStatusStyle; ?>">Rincian</a>
+                                    <?php if ($isLunas): ?>
                                         <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
-                                    <?php else: ?>
-                                        <a href="<?php echo $base . $detailPath; ?>?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnStatusStyle; ?>">Status</a>
-                                        <?php if ($isLunas): ?>
-                                            <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
-                                        <?php elseif ($semuaSelesai): ?>
-                                            <button type="button"
-                                                    onclick="bukaModalBayar(<?php echo (int) $row['id_pesanan']; ?>, '<?php echo e($row['kode_pesanan']); ?>', '<?php echo e($row['nama_pelanggan']); ?>', <?php echo (float) $row['total_tagihan']; ?>)"
-                                                    class="<?php echo $btnAksi; ?>" style="<?php echo $btnBayarStyle; ?>">Bayar</button>
-                                        <?php endif; ?>
+                                    <?php elseif ((int) $row['jumlah_pesanan'] === 1): ?>
+                                        <button type="button"
+                                                onclick="bukaModalBayar(<?php echo (int) $row['id_pesanan']; ?>, '<?php echo e($kodeTransaksi); ?>', '<?php echo e($row['nama_pelanggan']); ?>', <?php echo (float) $row['total_tagihan']; ?>)"
+                                                class="<?php echo $btnAksi; ?>" style="<?php echo $btnBayarStyle; ?>">Bayar</button>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -223,9 +270,9 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
         </table>
     </div>
 
-    <?php if ($totalPesanan > 0): ?>
+    <?php if ($totalTransaksi > 0): ?>
         <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/50 text-xs text-slate-500">
-            <span>Menampilkan <strong class="text-slate-700"><?php echo count($daftarPesanan); ?></strong> dari <strong class="text-slate-700"><?php echo $totalPesanan; ?></strong> pesanan</span>
+            <span>Menampilkan <strong class="text-slate-700"><?php echo count($daftarTransaksi); ?></strong> dari <strong class="text-slate-700"><?php echo $totalTransaksi; ?></strong> transaksi</span>
             <div class="flex items-center gap-1.5">
                 <?php if ($halamanAktif > 1): ?>
                     <a href="<?php echo $qs($halamanAktif - 1); ?>" class="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors">Sebelumnya</a>

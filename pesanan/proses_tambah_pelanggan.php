@@ -30,20 +30,37 @@ if (!preg_match('/^[0-9+\-\s()]{8,20}$/', $telepon)) {
     jsonKeluar(['ok' => false, 'message' => 'Format nomor WhatsApp tidak valid.'], 422);
 }
 
+$telBersih = normalisasi_telepon($telepon);
+if ($telBersih === '') {
+    jsonKeluar(['ok' => false, 'message' => 'Format nomor WhatsApp tidak valid.'], 422);
+}
+
 try {
+    $stmtCek = $pdo->prepare("SELECT id_pengguna FROM pengguna WHERE no_telepon = :telp LIMIT 1");
+    $stmtCek->execute([':telp' => $telBersih]);
+    if ($stmtCek->fetch()) {
+        jsonKeluar(['ok' => false, 'message' => 'Nomor WhatsApp sudah terdaftar di sistem.'], 409);
+    }
+
+    $idRole = (int) ($pdo->query("SELECT id_role FROM role WHERE nama_role = 'pelanggan' LIMIT 1")->fetchColumn() ?: 3);
+
     $stmt = $pdo->prepare(
-        "INSERT INTO pelanggan (nama, no_telepon, tanggal_daftar)
-         VALUES (:nama, :telp, NOW())
-         RETURNING id_pelanggan"
+        "INSERT INTO pengguna (id_role, nama, no_telepon, is_active, waktu_dibuat)
+         VALUES (:id_role, :nama, :telp, TRUE, NOW())
+         RETURNING id_pengguna"
     );
-    $stmt->execute(['nama' => $nama, 'telp' => $telepon]);
+    $stmt->execute([
+        ':id_role' => $idRole,
+        ':nama'    => $nama,
+        ':telp'    => $telBersih,
+    ]);
     $id = (int) $stmt->fetchColumn();
 
     jsonKeluar([
         'ok'   => true,
         'id'   => $id,
         'nama' => $nama,
-        'telp' => $telepon,
+        'telp' => $telBersih,
     ]);
 } catch (Exception $e) {
     jsonKeluar(['ok' => false, 'message' => 'Gagal menyimpan pelanggan: ' . $e->getMessage()], 500);

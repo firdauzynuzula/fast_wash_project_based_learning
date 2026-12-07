@@ -110,6 +110,10 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 
+    <p class="text-sm text-gray-500">
+        Kehadiran dicatat otomatis dari waktu login dan logout akun. Check-in/check-out manual tidak digunakan.
+    </p>
+
     <!-- Alert Notifikasi / Pesan Feedback -->
     <?php if (!empty($pesan)): ?>
         <div class="flex items-center p-4 mb-5 text-sm text-red-800 rounded-xl bg-blue-50 border border-blue-200 max-w-md mx-auto" role="alert">
@@ -122,7 +126,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <!-- Tombol Aksi Check-in / Check-out -->
     <?php if (!$sudahMasuk): ?>
-        <form action="<?php echo e($base); ?>absensi/proses" method="post" class="max-w-md mx-auto">
+        <form action="<?php echo e($base); ?>absensi/proses" method="post" class="max-w-md mx-auto" style="display:none">
             <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
             <input type="hidden" name="aksi" value="checkin">
             <button type="submit" class="w-full text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:ring-green-300 font-semibold rounded-xl text-base px-6 py-3.5 inline-flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
@@ -134,7 +138,7 @@ require_once __DIR__ . '/../includes/header.php';
         </form>
     <?php elseif (!$sudahKeluar): ?>
         <!-- Karyawan sudah check-in saat login -> tombol membuka modal konfirmasi Flowbite untuk mencegah salah klik -->
-        <div class="max-w-md mx-auto">
+        <div class="max-w-md mx-auto" style="display:none">
             <button type="button"
                     id="btn-buka-modal-checkout"
                     data-modal-target="modal-konfirmasi-checkout"
@@ -147,7 +151,7 @@ require_once __DIR__ . '/../includes/header.php';
             </button>
         </div>
     <?php else: ?>
-        <div class="max-w-md mx-auto">
+        <div class="max-w-md mx-auto" style="display:none">
             <button type="button" disabled class="w-full text-gray-400 bg-gray-100 border border-gray-200 font-semibold rounded-xl text-base px-6 py-3.5 inline-flex items-center justify-center cursor-not-allowed">
                 Absensi hari ini selesai
             </button>
@@ -157,7 +161,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <!-- Modal Konfirmasi Flowbite: Check-out Pulang (Mencegah Salah Klik) -->
 <div id="modal-konfirmasi-checkout" tabindex="-1" aria-hidden="true"
-     class="fixed inset-0 z-50 hidden overflow-y-auto overflow-x-hidden p-4 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs">
+     class="fixed inset-0 z-50 hidden overflow-y-auto overflow-x-hidden p-4 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs" style="display:none">
     <div class="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
         <!-- Tombol Tutup X -->
         <button type="button"

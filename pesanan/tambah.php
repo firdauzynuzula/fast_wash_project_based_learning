@@ -8,8 +8,15 @@ $breadcrumb = [
     ['label' => 'Pesanan Baru', 'url' => ''],
 ];
 
-// Ambil daftar pelanggan terdaftar
-$stmtPelanggan = $pdo->query("SELECT id_pelanggan, nama, no_telepon FROM pelanggan ORDER BY nama ASC");
+// Ambil daftar pelanggan terdaftar dari tabel pengguna (role pelanggan)
+$stmtPelanggan = $pdo->query("
+    SELECT u.id_pengguna AS id_pelanggan, u.nama, u.no_telepon
+      FROM pengguna u
+      JOIN role r ON r.id_role = u.id_role
+     WHERE r.nama_role = 'pelanggan'
+       AND u.is_active = TRUE
+     ORDER BY u.nama ASC
+");
 $pelanggan = $stmtPelanggan->fetchAll();
 $pelangganJs = array_map(fn($p) => [
     'id'   => (int) $p['id_pelanggan'],
@@ -17,14 +24,28 @@ $pelangganJs = array_map(fn($p) => [
     'telp' => $p['no_telepon'],
 ], $pelanggan);
 
-// Layanan aktif yang unik
+// Layanan reguler aktif yang unik (selain layanan paket tambahan)
 $sqlLayanan = "SELECT * FROM (
     SELECT DISTINCT ON (nama_layanan) id_layanan, nama_layanan, harga, satuan, durasi_jam
     FROM layanan
     WHERE is_active = true
+      AND satuan <> 'paket'
     ORDER BY nama_layanan, id_layanan
 ) t ORDER BY t.id_layanan";
 $layanan = $pdo->query($sqlLayanan)->fetchAll();
+
+// Layanan Cepat dari tabel layanan (paket tambahan)
+$stmtCepat = $pdo->query("
+    SELECT id_layanan, nama_layanan, harga
+      FROM layanan
+     WHERE is_active = true
+       AND satuan = 'paket'
+       AND nama_layanan ILIKE '%Cepat%'
+     ORDER BY id_layanan ASC
+     LIMIT 1
+");
+$layananCepat = $stmtCepat->fetch();
+$hargaCepat   = $layananCepat ? (float) $layananCepat['harga'] : 0.0;
 
 $flashError = $_SESSION['flash_error'] ?? null;
 unset($_SESSION['flash_error']);
@@ -33,7 +54,7 @@ unset($_SESSION['flash_error']);
  * Render satu kartu "Layanan Reguler".
  * $i = index pesanan (angka, atau '__I__' untuk template JS).
  */
-function renderKartuPesanan($i, array $layanan): string
+function renderKartuPesanan($i, array $layanan, float $hargaCepat = 10000.0): string
 {
     ob_start();
     ?>
@@ -84,12 +105,14 @@ function renderKartuPesanan($i, array $layanan): string
                     </div>
                 </div>
 
-                <label class="tb-cepat">
+                <label class="tb-cepat" <?php echo $hargaCepat <= 0 ? 'aria-disabled="true"' : ''; ?>>
                     <span>
                         <span class="tb-cepat-t">Layanan Cepat</span>
-                        <span class="tb-cepat-s">Siap dalam 6 jam | +Rp 10,000</span>
+                        <span class="tb-cepat-s"><?php echo $hargaCepat > 0
+                            ? 'Siap dalam 6 jam | +Rp ' . number_format($hargaCepat, 0, '.', ',')
+                            : 'Belum tersedia di katalog layanan'; ?></span>
                     </span>
-                    <input type="checkbox" class="cek-cepat tb-check" name="orders[<?php echo $i; ?>][layanan_cepat]" value="1">
+                    <input type="checkbox" class="cek-cepat tb-check" name="orders[<?php echo $i; ?>][layanan_cepat]" value="1" <?php echo $hargaCepat <= 0 ? 'disabled' : ''; ?>>
                 </label>
             </div>
 
@@ -303,7 +326,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Kartu Layanan Reguler (bertambah ke bawah) -->
         <div id="daftarPesanan" class="tb-list">
-            <?php echo renderKartuPesanan(0, $layanan); ?>
+            <?php echo renderKartuPesanan(0, $layanan, $hargaCepat); ?>
         </div>
     </div>
 
@@ -378,10 +401,11 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- Template kartu pesanan tambahan -->
-<template id="tplOrder"><?php echo renderKartuPesanan('__I__', $layanan); ?></template>
+<template id="tplOrder"><?php echo renderKartuPesanan('__I__', $layanan, $hargaCepat); ?></template>
 
 <script>
 let jumlahPesanan = 1;
+const HARGA_CEPAT = <?php echo json_encode($hargaCepat); ?>;
 
 const fmt = n => Number(n).toLocaleString('en-US');
 const fmtQty = n => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -458,13 +482,13 @@ function hitungRingkasan() {
             const harga = parseFloat(lay.dataset.harga);
             const jam   = cepat ? 6 : (parseInt(lay.dataset.jam) || 24);
             adaLayanan = true;
-            total += qty * harga + (cepat ? 10000 : 0);
+            total += qty * harga + (cepat ? HARGA_CEPAT : 0);
             maxJam = Math.max(maxJam, jam);
 
             html += baris('Pelanggan', esc(nama))
                   + baris('Layanan', esc(lay.dataset.nama))
                   + baris('Berat', qty > 0 ? `${fmtQty(qty)} kg × Rp ${fmt(harga)}` : '')
-                  + baris('Layanan Cepat', cepat ? '10,000' : '-')
+                  + baris('Layanan Cepat', cepat ? fmt(HARGA_CEPAT) : '-')
                   + baris('Catatan', esc(catatan));
         } else {
             html += baris('Pelanggan', esc(nama))

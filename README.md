@@ -24,6 +24,10 @@ Aplikasi manajemen operasional laundry dan layanan pelanggan berbasis web (Proye
   - Antarmuka ramah perangkat seluler untuk memantau progres cucian aktif dan riwayat status pengerjaan secara langsung oleh pelanggan.
 - **Manajemen Pesanan & Pelanggan**:
   - CRUD Data Pelanggan dan Pesanan Laundry dengan validasi server-side dan proteksi CSRF.
+- **Database berbasis role dan detail pesanan**:
+  - Profil pelanggan, karyawan, dan pemilik tersimpan di `pengguna` dengan pembeda tabel `role`.
+  - Layanan reguler maupun tambahan (misalnya layanan cepat) tersimpan sebagai baris `detail_pesanan`; pembayaran tetap dicatat per pesanan.
+  - Kehadiran karyawan diturunkan dari waktu login/logout pada `sesi_login`, tanpa tabel `absensi`.
 - **Otomasi Cache Busting (`asset_url()`)**:
   - Seluruh stylesheet CSS dan skrip JavaScript dimuat menggunakan fungsi helper `asset_url()` yang otomatis menambahkan query parameter versi berbasis `filemtime` (contoh: `style.css?v=1731301234`), mencegah masalah tampilan akibat browser/CDN caching usang di Cloudflare.
 - **Infrastruktur Modern (Docker, PostgreSQL 17, & Coolify CI/CD)**:
@@ -83,8 +87,8 @@ fast-wash-pbl/
 │   ├── 05_indeks_dan_trigger.sql
 │   ├── 06_views_antarmuka.sql
 │   └── 07_data_awal_seed.sql
-├── sql/                        # Arsip referensi skrip database PostgreSQL
-│   └── fast_wash_all_in_one.sql # Skema & seed data all-in-one untuk DBeaver/pgAdmin
+├── sql/                        # Skrip database PostgreSQL untuk setup manual
+│   └── fast_wash_all_in_one.sql # Skema, indeks, dan data awal
 ├── tools/                      # CLI pendukung (tailwindcss.exe lokal Windows)
 ├── .env.example                # Template konfigurasi variabel lingkungan
 ├── .htaccess                   # Rewrite engine Apache untuk URL bersih tanpa .php
@@ -132,10 +136,12 @@ Routing dikelola secara terpusat oleh `index.php` sebagai *front controller*. Re
 
 ### 2. Setup Database PostgreSQL
 
-1. Buat database baru bernama `fast_wash` di PostgreSQL lokal Anda.
-2. Eksekusi skrip SQL:
-   - **Opsi Cepat**: Buka dan jalankan seluruh isi file [`sql/fast_wash_all_in_one.sql`](file:///E:/fast-wash-pbl/sql/fast_wash_all_in_one.sql) (di DBeaver: `Alt + X`).
-   - **Opsi Modular**: Eksekusi file SQL di direktori [`docker-entrypoint-initdb.d/`](file:///E:/fast-wash-pbl/docker-entrypoint-initdb.d) secara berurutan dari `01` sampai `07`.
+1. Buat database baru bernama `fast_wash` di PostgreSQL lokal Anda, lalu hubungkan DBeaver/pgAdmin ke database tersebut.
+2. Jalankan seluruh isi file [`sql/fast_wash_all_in_one.sql`](sql/fast_wash_all_in_one.sql) (di DBeaver: `Alt + X`).
+
+> PostgreSQL tidak mengizinkan `CREATE DATABASE` dijalankan di dalam transaksi skrip. Karena itu, database dibuat dan dipilih terlebih dahulu melalui DBeaver/pgAdmin. Inisialisasi Docker tetap menggunakan skrip berurutan di `docker-entrypoint-initdb.d/`.
+
+> Skema baru menggunakan `role` dan `pengguna`, menghapus tabel identitas terpisah serta tabel `absensi`, dan menghitung total pesanan dari rincian layanan. Status pengerjaan dibatasi menjadi empat tahap: `diterima`, `diproses`, `selesai`, dan `diambil`. Setiap transaksi memiliki satu baris induk `grup_pesanan` yang dapat berisi beberapa subpesanan. Skrip ini ditujukan untuk database baru. Untuk database lama, backup terlebih dahulu dan jalankan migrasi struktur sebelum memperbarui aplikasi; jangan jalankan skrip setup penuh atau menghapus volume Docker pada database lama.
 
 ---
 

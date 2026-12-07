@@ -8,11 +8,11 @@ if ($id <= 0) {
     exit;
 }
 
-// Ambil data pesanan
+// Ambil data pesanan dari tabel pengguna
 $stmt = $pdo->prepare("
     SELECT p.*, pl.nama AS nama_pelanggan
       FROM pesanan p
-      JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+      JOIN pengguna pl ON pl.id_pengguna = p.id_pelanggan
      WHERE p.id_pesanan = :id
 ");
 $stmt->execute(['id' => $id]);
@@ -27,16 +27,34 @@ if (!$pesanan) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
 
-    // Hapus pesanan (detail_pesanan akan ikut terhapus karena CASCADE)
-    $stmtDelete = $pdo->prepare("DELETE FROM pesanan WHERE id_pesanan = :id");
-    $stmtDelete->execute(['id' => $id]);
+    try {
+        $pdo->beginTransaction();
 
-    $_SESSION['flash_sukses'] = "Pesanan {$pesanan['kode_pesanan']} berhasil dihapus.";
+        $stmtDelete = $pdo->prepare("DELETE FROM pesanan WHERE id_pesanan = :id");
+        $stmtDelete->execute(['id' => $id]);
+
+        $stmtDeleteEmptyGroup = $pdo->prepare("
+            DELETE FROM grup_pesanan gp
+             WHERE gp.id_grup_pesanan = :id_grup
+               AND NOT EXISTS (
+                   SELECT 1 FROM pesanan p WHERE p.id_grup_pesanan = gp.id_grup_pesanan
+               )
+        ");
+        $stmtDeleteEmptyGroup->execute(['id_grup' => $pesanan['id_grup_pesanan']]);
+
+        $pdo->commit();
+        $_SESSION['flash_sukses'] = "Pesanan {$pesanan['kode_pesanan']} berhasil dihapus.";
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $_SESSION['flash_error'] = 'Pesanan tidak dapat dihapus karena sudah memiliki riwayat transaksi atau log audit.';
+    }
     header('Location: ' . $base . 'pesanan');
     exit;
 }
 
-$flashError = $_SESSION['flash_error'] ?? null;
+$flashError  = $_SESSION['flash_error'] ?? null;
 $flashSucces = $_SESSION['flash_sukses'] ?? null;
 unset($_SESSION['flash_error'], $_SESSION['flash_sukses']);
 
@@ -64,29 +82,5 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
-
-<?php if ($flashError): ?>
-    <div class="mb-5 p-4 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded-2xl flex items-center justify-between shadow-xs">
-        <div class="flex items-center gap-3">
-            <svg class="w-5 h-5 text-rose-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-            </svg>
-            <span><?php echo e($flashError); ?></span>
-        </div>
-        <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 font-bold">&times;</button>
-    </div>
-<?php endif; ?>
-
-<?php if ($flashSucces): ?>
-    <div class="mb-5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-2xl flex items-center justify-between shadow-xs">
-        <div class="flex items-center gap-3">
-            <svg class="w-5 h-5 text-emerald-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-            </svg>
-            <span><?php echo e($flashSucces); ?></span>
-        </div>
-        <button type="button" onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700 font-bold">&times;</button>
-    </div>
-<?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

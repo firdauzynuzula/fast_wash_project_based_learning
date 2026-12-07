@@ -10,7 +10,7 @@ if ($id <= 0) {
 }
 
 // Pesanan yang dibuka (jangkar)
-$stmtAnchor = $pdo->prepare("SELECT id_pesanan, id_pelanggan, tanggal_pesan FROM pesanan WHERE id_pesanan = :id");
+$stmtAnchor = $pdo->prepare("SELECT id_pesanan, id_grup_pesanan, id_pelanggan, tanggal_pesan FROM pesanan WHERE id_pesanan = :id");
 $stmtAnchor->execute(['id' => $id]);
 $anchor = $stmtAnchor->fetch();
 
@@ -19,28 +19,29 @@ if (!$anchor) {
     exit;
 }
 
-// Semua pesanan dalam 1 kali transaksi:
-// pelanggan sama + waktu pesan sama (NOW() di PostgreSQL identik dalam satu transaksi database)
+// Semua subpesanan yang terikat pada transaksi induk yang sama.
 $stmtGrup = $pdo->prepare(
     "SELECT p.*,
             pl.nama AS nama_pelanggan,
-            (SELECT string_agg(l.nama_layanan, ', ')
+            (SELECT string_agg(l.nama_layanan, ', ' ORDER BY d.id_detail_pesanan)
                FROM detail_pesanan d
                JOIN layanan l ON l.id_layanan = d.id_layanan
-              WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
-            (SELECT COALESCE(SUM(d.qty), 0)
+              WHERE d.id_pesanan = p.id_pesanan
+                AND l.satuan <> 'paket') AS nama_layanan,
+            (SELECT COALESCE(SUM(CASE WHEN l.satuan <> 'paket' THEN d.qty ELSE 0 END), 0)
                FROM detail_pesanan d
+               JOIN layanan l ON l.id_layanan = d.id_layanan
               WHERE d.id_pesanan = p.id_pesanan) AS total_qty,
             (SELECT COALESCE(SUM(t.jumlah_bayar), 0)
-                FROM riwayat_transaksi t
-               WHERE t.id_pesanan = p.id_pesanan
-                 AND t.status_transaksi = 'valid') AS total_dibayar
+               FROM riwayat_transaksi t
+              WHERE t.id_pesanan = p.id_pesanan
+                AND t.status_transaksi = 'lunas') AS total_dibayar
        FROM pesanan p
-       JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-      WHERE p.id_pelanggan = :pel AND p.tanggal_pesan = :tgl
+       JOIN pengguna pl ON pl.id_pengguna = p.id_pelanggan
+      WHERE p.id_grup_pesanan = :id_grup
       ORDER BY p.id_pesanan ASC"
 );
-$stmtGrup->execute(['pel' => $anchor['id_pelanggan'], 'tgl' => $anchor['tanggal_pesan']]);
+$stmtGrup->execute(['id_grup' => $anchor['id_grup_pesanan']]);
 $daftarPesanan = $stmtGrup->fetchAll();
 
 if (!$daftarPesanan) {
@@ -50,81 +51,103 @@ if (!$daftarPesanan) {
 
 $pesananPertama = $daftarPesanan[0];
 
-// Rincian layanan per pesanan (untuk ringkasan di kolom kanan)
+// Rincian layanan & metode pembayaran per pesanan (dipisah per masing-masing pesanan)
 $stmtRincian = $pdo->prepare(
-    "SELECT d.qty, d.harga_satuan, d.catatan, l.nama_layanan
+    "SELECT d.qty, d.harga_satuan, d.subtotal, d.catatan,
+            l.nama_layanan, l.satuan, l.durasi_jam
        FROM detail_pesanan d
        JOIN layanan l ON l.id_layanan = d.id_layanan
       WHERE d.id_pesanan = :id
-      ORDER BY d.id_detail ASC"
+      ORDER BY d.id_detail_pesanan ASC"
 );
-$maxJam = 0;
-foreach ($daftarPesanan as $k => $ps) {
-    try {
-        $stmtRincian->execute(['id' => $ps['id_pesanan']]);
-        $daftarPesanan[$k]['rincian'] = $stmtRincian->fetchAll();
-    } catch (Exception $e) {
-        // fallback bila kolom id_detail tidak ada
-        $stmtAlt = $pdo->prepare(
-            "SELECT d.qty, d.harga_satuan, d.catatan, l.nama_layanan
-               FROM detail_pesanan d JOIN layanan l ON l.id_layanan = d.id_layanan
-              WHERE d.id_pesanan = :id"
-        );
-        $stmtAlt->execute(['id' => $ps['id_pesanan']]);
-        $daftarPesanan[$k]['rincian'] = $stmtAlt->fetchAll();
-    }
-    if (!empty($ps['estimasi_selesai'])) {
-        $jam = (int) round((strtotime($ps['estimasi_selesai']) - strtotime($ps['tanggal_pesan'])) / 3600);
-        $maxJam = max($maxJam, $jam);
-    }
-}
-$pesananSiap = $maxJam <= 0 ? '' : ($maxJam < 24 ? "dalam {$maxJam} jam" : 'dalam ' . (int) ceil($maxJam / 24) . ' hari');
-$rpEn = fn($n) => number_format((float) $n, 0, '.', ',');
-
-// Ringkasan gabungan untuk kolom kanan
-$semuaLunas  = true;
-$semuaSelesai = true;
-$totalBerat  = 0.0;
-$totalHarga  = 0.0;
-$totalTagihan = 0.0;
-$namaLayanan = [];
-foreach ($daftarPesanan as $ps) {
-    if ($ps['status_bayar'] !== 'lunas') {
-        $semuaLunas = false;
-    }
-    if ($ps['status'] !== 'selesai') {
-        $semuaSelesai = false;
-    }
-    $totalBerat += (float) $ps['total_qty'];
-    $totalHarga += (float) $ps['total_harga'];
-    $totalTagihan += max(0, (float) $ps['total_harga'] - (float) $ps['total_dibayar']);
-    foreach (explode(', ', (string) $ps['nama_layanan']) as $nm) {
-        if ($nm !== '' && !in_array($nm, $namaLayanan, true)) {
-            $namaLayanan[] = $nm;
-        }
-    }
-}
-
-// Metode pembayaran (dari transaksi valid pertama)
-$stmtTrx = $pdo->prepare(
-    "SELECT * FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'valid'
-      ORDER BY tanggal_bayar DESC LIMIT 1"
+$stmtTrxOrder = $pdo->prepare(
+    "SELECT jenis_pembayaran, tanggal_bayar
+       FROM riwayat_transaksi
+      WHERE id_pesanan = :id AND status_transaksi = 'lunas'
+      ORDER BY tanggal_bayar DESC, id_transaksi DESC
+      LIMIT 1"
 );
-$stmtTrx->execute(['id' => $pesananPertama['id_pesanan']]);
-$trxBayar = $stmtTrx->fetch();
 
 $labelMetode = ['tunai' => 'Tunai', 'qris' => 'QRIS', 'transfer' => 'Transfer'];
-$metodeKey   = $trxBayar ? strtolower($trxBayar['jenis_pembayaran']) : '';
-$metodeText  = $labelMetode[$metodeKey] ?? '';
-$teksBayar   = $semuaLunas ? (($metodeText !== '' ? $metodeText . ' – ' : '') . 'Lunas') : 'Belum Lunas';
+$rpEn        = fn($n) => number_format((float) $n, 0, '.', ',');
 
-// Alur status
+$totalHargaSemua   = 0.0;
+$totalTagihanSemua = 0.0;
+$jumlahBelumLunas  = 0;
+
+foreach ($daftarPesanan as $k => $ps) {
+    $stmtRincian->execute(['id' => $ps['id_pesanan']]);
+    $items = $stmtRincian->fetchAll();
+
+    $layananUtama = [];
+    $beratList    = [];
+    $notesList    = [];
+    $biayaCepat   = 0.0;
+    $isCepat      = false;
+
+    foreach ($items as $r) {
+        if ($r['satuan'] === 'paket') {
+            $biayaCepat += (float) $r['subtotal'];
+            if (stripos($r['nama_layanan'], 'cepat') !== false) {
+                $isCepat = true;
+            }
+        } else {
+            $layananUtama[] = $r['nama_layanan'];
+            $q              = (float) $r['qty'];
+            $beratList[]    = $q . ' ' . $r['satuan'] . ' × Rp ' . $rpEn($r['harga_satuan']);
+            if (trim((string) $r['catatan']) !== '') {
+                $notesList[] = trim((string) $r['catatan']);
+            }
+        }
+    }
+
+    $jam = 0;
+    if (!empty($ps['estimasi_selesai'])) {
+        $jam = max(0, (int) round((strtotime($ps['estimasi_selesai']) - strtotime($ps['tanggal_pesan'])) / 3600));
+    }
+    $siapTeks = $jam <= 0 ? '-' : ($jam < 24 ? "dalam {$jam} jam" : 'dalam ' . (int) ceil($jam / 24) . ' hari');
+
+    $stmtTrxOrder->execute(['id' => $ps['id_pesanan']]);
+    $trx = $stmtTrxOrder->fetch();
+    $metodeKey  = $trx ? strtolower($trx['jenis_pembayaran']) : '';
+    $metodeText = $labelMetode[$metodeKey] ?? '-';
+
+    $sisaTagihan = max(0.0, (float) $ps['total_harga'] - (float) $ps['total_dibayar']);
+    $isLunas     = ($ps['status_bayar'] === 'lunas');
+
+    $daftarPesanan[$k]['rincian_utama'] = $layananUtama;
+    $daftarPesanan[$k]['berat_list']    = $beratList;
+    $daftarPesanan[$k]['notes_list']    = $notesList;
+    $daftarPesanan[$k]['biaya_cepat']   = $biayaCepat;
+    $daftarPesanan[$k]['is_cepat']      = $isCepat;
+    $daftarPesanan[$k]['siap_teks']     = $siapTeks;
+    $daftarPesanan[$k]['metode_text']   = $metodeText;
+    $daftarPesanan[$k]['sisa_tagihan']  = $sisaTagihan;
+    $daftarPesanan[$k]['is_lunas']      = $isLunas;
+
+    $totalHargaSemua += (float) $ps['total_harga'];
+    if (!$isLunas) {
+        $totalTagihanSemua += $sisaTagihan;
+        $jumlahBelumLunas++;
+    }
+}
+
+// Alur 4 status pengerjaan
 $urutan  = ['diterima' => 1, 'diproses' => 2, 'selesai' => 3, 'diambil' => 4];
-$nextMap = ['diterima' => 'diproses', 'diproses' => 'selesai', 'selesai' => 'diambil', 'diambil' => null];
-$prevMap = ['diterima' => null, 'diproses' => 'diterima', 'selesai' => 'diproses', 'diambil' => 'selesai'];
+$nextMap = [
+    'diterima'    => 'diproses',
+    'diproses'    => 'selesai',
+    'selesai'     => 'diambil',
+    'diambil'     => null,
+];
+$prevMap = [
+    'diterima'    => null,
+    'diproses'    => 'diterima',
+    'selesai'     => 'diproses',
+    'diambil'     => 'selesai',
+];
 
-// Pesanan yang baru diubah statusnya (untuk tombol Undo di notifikasi)
+// Status pesanan jangkar (untuk tombol Undo di notifikasi)
 $statusAnchor   = strtolower((string) ($pdo->query("SELECT status FROM pesanan WHERE id_pesanan = " . (int) $anchor['id_pesanan'])->fetchColumn()));
 $previousStatus = $prevMap[$statusAnchor] ?? null;
 
@@ -143,7 +166,6 @@ $breadcrumb = [
     ['label' => 'Rincian Pesanan', 'url' => ''],
 ];
 
-// Ikon stepper
 function ikonStep(string $tipe, string $warna): string
 {
     switch ($tipe) {
@@ -158,7 +180,6 @@ function ikonStep(string $tipe, string $warna): string
     }
 }
 
-// Ilustrasi mesin cuci
 function ilustrasiCuci(): string
 {
     return '<svg width="110" height="64" viewBox="0 0 160 92" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
@@ -188,13 +209,18 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
-    .dt-grid { display: grid; grid-template-columns: 2.08fr 1fr; gap: 24px; align-items: start; }
+    .dt-grid { display: grid; grid-template-columns: 2.08fr 1fr; gap: 24px; align-items: start; margin-bottom: 40px; }
     .dt-left { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
     .dt-card { background: #fff; border-radius: 20px; padding: 22px 24px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.05); box-sizing: border-box; }
     .dt-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .dt-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .dt-pill { display: inline-block; padding: 4px 14px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
     .dt-pill.pending { background: #FEF3C7; color: #D97706; }
     .dt-pill.selesai { background: #D1FAE5; color: #047857; }
+    .dt-pill.kilat { background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; }
+    .dt-pill.reguler { background: #F1F5F9; color: #475569; }
+    .dt-pill.lunas { background: #DCFCE7; color: #15803D; }
+    .dt-pill.belum { background: #FEF3C7; color: #B45309; }
     .dt-nama { font-size: 20px; font-weight: 600; color: #111827; line-height: 1.3; margin: 10px 0 0; }
     .dt-meta { font-size: 12px; color: #9CA3AF; margin: 4px 0 0; }
     .dt-inner { margin-top: 18px; border: 1px solid #EEF2F7; border-radius: 18px; padding: 22px 24px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.03); }
@@ -214,17 +240,30 @@ require_once __DIR__ . '/../includes/header.php';
     .dt-add { display: flex; align-items: center; justify-content: center; height: 46px; box-sizing: border-box; border: 1.5px solid #0085FF; border-radius: 14px; background: #fff; color: #0085FF; font-size: 13px; font-weight: 600; text-decoration: none; }
     .dt-add:hover { background: #f0f7ff; }
     .dt-sum { background: #fff; border-radius: 16px; padding: 22px 22px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
-    .dt-sum-title { font-size: 14px; font-weight: 700; color: #111827; margin: 0; padding-bottom: 16px; border-bottom: 1px solid #EEF2F7; margin-bottom: 18px; }
-    .dt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; margin-bottom: 14px; line-height: 1.3; min-height: 16px; }
-    .dt-row .k { color: #374151; }
-    .dt-row .v { color: #111827; font-weight: 500; text-align: right; max-width: 65%; word-break: break-word; overflow-wrap: anywhere; }
-    .dt-sep { border: 0; border-top: 1px solid #EEF2F7; margin: 4px 0 14px; }
-    .dt-total { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 20px; border-top: 1px solid #EEF2F7; }
+    .dt-sum-title { font-size: 14px; font-weight: 700; color: #111827; margin: 0; padding-bottom: 16px; border-bottom: 1px solid #EEF2F7; margin-bottom: 16px; }
+    .dt-order-box { padding: 14px; border: 1px solid #EEF2F7; border-radius: 14px; background: #FAFBFD; margin-bottom: 14px; }
+    .dt-order-box.is-kilat { border-color: #FED7AA; background: #FFFBF5; }
+    .dt-order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed #E2E8F0; }
+    .dt-order-code { font-size: 13px; font-weight: 700; color: #0085FF; }
+    .dt-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; margin-bottom: 10px; line-height: 1.35; }
+    .dt-row .k { color: #64748B; }
+    .dt-row .v { color: #111827; font-weight: 500; text-align: right; max-width: 62%; word-break: break-word; overflow-wrap: anywhere; }
+    .dt-subtotal-row { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; margin-top: 8px; border-top: 1px solid #E5E7EB; font-size: 13px; font-weight: 700; color: #111827; }
+    .dt-order-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .dt-act-bayar { flex: 1; padding: 9px 12px; border: 0; border-radius: 10px; background: #0085FF; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
+    .dt-act-bayar:hover { background: #0070D8; }
+    .dt-act-nota { flex: 1; padding: 9px 12px; border: 1px solid #0085FF; border-radius: 10px; background: #fff; color: #0085FF; font-size: 12px; font-weight: 600; text-align: center; text-decoration: none; box-sizing: border-box; }
+    .dt-act-nota:hover { background: #EFF6FF; }
+    .dt-batch-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .dt-batch-actions .dt-bayar { flex: 1; margin-top: 0; }
+    .dt-batch-actions .dt-act-nota { display: flex; align-items: center; justify-content: center; }
+    .dt-total { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 16px; border-top: 1px solid #EEF2F7; }
     .dt-total .k { font-size: 13px; font-weight: 700; color: #111827; }
-    .dt-total .v { font-size: 15px; font-weight: 700; color: #0085FF; }
-    .dt-nota { display: block; margin-top: 22px; padding: 11px 16px; border-radius: 12px; border: 1px solid #0085FF; color: #0085FF; font-weight: 600; font-size: 12px; text-align: center; background: #fff; text-decoration: none; }
-    .dt-bayar { display: block; width: 100%; margin-top: 22px; padding: 12px 16px; border: 0; border-radius: 12px; color: #fff; background: #0085FF; font: inherit; font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; }
+    .dt-total .v { font-size: 16px; font-weight: 700; color: #0085FF; }
+    .dt-bayar { display: block; width: 100%; margin-top: 16px; padding: 12px 16px; border: 0; border-radius: 12px; color: #fff; background: #0085FF; font: inherit; font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; }
     .dt-bayar:hover { background: #0070D8; }
+    .dt-semua { display: block; margin-top: 14px; text-align: center; font-size: 12px; color: #6B7280; font-weight: 500; text-decoration: none; }
+
     .dt-modal-overlay { display: none; position: fixed; inset: 0; z-index: 70; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.48); backdrop-filter: blur(4px); }
     .dt-modal-overlay.show { display: flex; }
     .dt-modal-card { width: 100%; max-width: 440px; padding: 28px; box-sizing: border-box; border-radius: 24px; background: #fff; box-shadow: 0 24px 60px rgba(15,23,42,.24); }
@@ -236,14 +275,12 @@ require_once __DIR__ . '/../includes/header.php';
     .dt-method input { position: absolute; width: 1px; height: 1px; opacity: 0; }
     .dt-method span { display: block; padding: 11px 5px; border: 1px solid #E2E8F0; border-radius: 12px; color: #475569; background: #F8FAFC; font-size: 12px; font-weight: 600; text-align: center; }
     .dt-method input:checked + span { border-color: #0085FF; color: #0085FF; background: #EFF6FF; }
-    .dt-method input:focus-visible + span { outline: 3px solid rgba(0,133,255,.25); }
     .dt-modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
     .dt-modal-btn { min-width: 112px; padding: 11px 16px; border: 1px solid #E2E8F0; border-radius: 12px; color: #475569; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
     .dt-modal-btn.primary { border-color: #0085FF; color: #fff; background: #0085FF; }
     .dt-modal-btn.primary:hover { background: #0070D8; }
     .dt-alert-card { max-width: 390px; text-align: center; }
     .dt-alert-card .dt-modal-desc { margin-bottom: 22px; }
-    .dt-semua { display: block; margin-top: 14px; text-align: center; font-size: 12px; color: #6B7280; font-weight: 500; text-decoration: none; }
 
     @media (max-width: 900px) {
         .dt-grid { grid-template-columns: 1fr; }
@@ -289,24 +326,33 @@ require_once __DIR__ . '/../includes/header.php';
 
     <!-- Kolom kiri: satu kartu progres per pesanan dalam transaksi ini -->
     <div class="dt-left">
-        <?php foreach ($daftarPesanan as $ps): ?>
+        <?php foreach ($daftarPesanan as $subIndex => $ps): ?>
             <?php
-            $st       = strtolower($ps['status']);
-            $stepNow  = $urutan[$st] ?? 1;
-            $nextSt   = $nextMap[$st] ?? null;
-            $idPs     = (int) $ps['id_pesanan'];
+            $st      = strtolower($ps['status']);
+            $stepNow = $urutan[$st] ?? 1;
+            $nextSt  = $nextMap[$st] ?? null;
+            $idPs    = (int) $ps['id_pesanan'];
+            $isLunas = $ps['is_lunas'];
             ?>
             <div class="dt-card">
                 <div class="dt-top">
                     <div>
-                        <?php if ($st === 'diambil'): ?>
-                            <span class="dt-pill selesai">Pesanan Selesai</span>
-                        <?php else: ?>
-                            <span class="dt-pill pending">Pending</span>
-                        <?php endif; ?>
+                        <div class="dt-pills">
+                            <?php if ($st === 'diambil'): ?>
+                                <span class="dt-pill selesai">Pesanan Selesai</span>
+                            <?php else: ?>
+                                <span class="dt-pill pending"><?php echo $st === 'selesai' ? 'Siap Diambil' : 'Proses Berjalan'; ?></span>
+                            <?php endif; ?>
+
+                            <?php if ($ps['is_cepat']): ?>
+                                <span class="dt-pill kilat">Layanan Cepat (Kilat)</span>
+                            <?php endif; ?>
+                        </div>
                         <h1 class="dt-nama"><?php echo e($ps['nama_layanan'] ?: 'Cuci + Setrika'); ?></h1>
                         <p class="dt-meta">
-                            <?php echo e($ps['kode_pesanan']); ?> · <?php echo e($ps['nama_pelanggan']); ?> · <?php echo (float) $ps['total_qty']; ?> kg · pesanan dibuat <?php echo $tanggalPesan; ?>
+                            Transaksi TRX-<?php echo str_pad((string) $anchor['id_grup_pesanan'], 6, '0', STR_PAD_LEFT); ?>
+                            · Subpesanan <?php echo $subIndex + 1; ?> (<?php echo e($ps['kode_pesanan']); ?>)
+                            · <?php echo e($ps['nama_pelanggan']); ?> · <?php echo (float) $ps['total_qty']; ?> kg · pesanan dibuat <?php echo $tanggalPesan; ?>
                         </p>
                     </div>
                     <div style="flex-shrink: 0;"><?php echo ilustrasiCuci(); ?></div>
@@ -342,79 +388,112 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="hidden" name="id_pesanan" value="<?php echo $idPs; ?>">
                             <input type="hidden" name="status_tujuan" value="<?php echo e($nextSt); ?>">
                             <button type="button" class="dt-btn"
-                                    onclick="<?php echo $nextSt === 'diambil' && !$semuaLunas
-                                        ? "tampilkanPeringatanStatus('Pesanan belum dibayar, tidak dapat diambil.')"
+                                    onclick="<?php echo ($nextSt === 'diambil' && !$isLunas)
+                                        ? "tampilkanPeringatanStatus('Pesanan " . e($ps['kode_pesanan']) . " belum dibayar. Silakan lunasi pesanan ini terlebih dahulu sebelum diambil.')"
                                         : "bukaModalKonfirmasi('formUbah{$idPs}', '" . e(ucfirst($st)) . "', '" . e(ucfirst($nextSt)) . "')"; ?>">
                                 Ubah Ke <?php echo ucfirst($nextSt); ?>
                             </button>
                         </form>
+                    <?php else: ?>
+                        <div class="dt-done">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span>Pesanan telah selesai dan diserahkan ke pelanggan</span>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
         <?php endforeach; ?>
     </div>
 
-    <!-- Kolom kanan -->
+    <!-- Rincian dan pembayaran tetap per pesanan; nota dicetak satu kali untuk seluruh transaksi -->
     <div class="dt-right">
         <a href="<?php echo $base; ?>pesanan/tambah" class="dt-add">+ Tambah Pesanan</a>
 
         <div class="dt-sum">
-            <h2 class="dt-sum-title">Ringkasan Pesanan</h2>
+            <h2 class="dt-sum-title">Ringkasan Transaksi<?php echo count($daftarPesanan) > 1 ? ' (' . count($daftarPesanan) . ' Subpesanan)' : ''; ?></h2>
 
-            <?php foreach ($daftarPesanan as $n => $ps): ?>
-                <?php
-                $namaLay = []; $berat = []; $notes = [];
-                foreach ($ps['rincian'] as $r) {
-                    $namaLay[] = $r['nama_layanan'];
-                    $q = (float) $r['qty'];
-                    $berat[] = $q . ' kg × Rp ' . $rpEn($r['harga_satuan']);
-                    if (trim((string) $r['catatan']) !== '') {
-                        $notes[] = trim($r['catatan']);
-                    }
-                }
-                $cepat = ((float) $ps['biaya_tambahan']) > 0;
-                ?>
-                <?php if ($n > 0): ?><hr class="dt-sep"><?php endif; ?>
-                <div class="dt-row"><span class="k">Pelanggan</span><span class="v"><?php echo e($ps['nama_pelanggan']); ?></span></div>
-                <div class="dt-row"><span class="k">Layanan</span><span class="v"><?php echo e(implode(', ', $namaLay) ?: '-'); ?></span></div>
-                <div class="dt-row"><span class="k">Berat</span><span class="v"><?php echo e(implode(', ', $berat) ?: '-'); ?></span></div>
-                <div class="dt-row"><span class="k">Layanan Cepat</span><span class="v"><?php echo $cepat ? $rpEn($ps['biaya_tambahan']) : '-'; ?></span></div>
-                <div class="dt-row"><span class="k">Catatan</span><span class="v"><?php echo e(implode(', ', $notes)); ?></span></div>
+            <?php foreach ($daftarPesanan as $subIndex => $ps): ?>
+                <?php $idPs = (int) $ps['id_pesanan']; ?>
+                <div class="dt-order-box <?php echo $ps['is_cepat'] ? 'is-kilat' : ''; ?>">
+                    <div class="dt-order-head">
+                        <span class="dt-order-code">Subpesanan <?php echo $subIndex + 1; ?> · <?php echo e($ps['kode_pesanan']); ?></span>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <span class="dt-pill <?php echo $ps['is_cepat'] ? 'kilat' : 'reguler'; ?>">
+                                <?php echo $ps['is_cepat'] ? 'Kilat' : 'Reguler'; ?>
+                            </span>
+                            <span class="dt-pill <?php echo $ps['is_lunas'] ? 'lunas' : 'belum'; ?>">
+                                <?php echo $ps['is_lunas'] ? 'Lunas' : 'Belum Lunas'; ?>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="dt-row"><span class="k">Pelanggan</span><span class="v"><?php echo e($ps['nama_pelanggan']); ?></span></div>
+                    <div class="dt-row"><span class="k">Layanan</span><span class="v"><?php echo e(implode(', ', $ps['rincian_utama']) ?: '-'); ?></span></div>
+                    <div class="dt-row"><span class="k">Berat</span><span class="v"><?php echo e(implode(', ', $ps['berat_list']) ?: '-'); ?></span></div>
+                    <div class="dt-row"><span class="k">Layanan Cepat</span><span class="v"><?php echo $ps['biaya_cepat'] > 0 ? 'Rp ' . $rpEn($ps['biaya_cepat']) : '-'; ?></span></div>
+                    <?php if (!empty($ps['notes_list'])): ?>
+                        <div class="dt-row"><span class="k">Catatan</span><span class="v"><?php echo e(implode(', ', $ps['notes_list'])); ?></span></div>
+                    <?php endif; ?>
+                    <div class="dt-row"><span class="k">Pembayaran</span><span class="v"><?php echo e($ps['metode_text']); ?></span></div>
+                    <div class="dt-row"><span class="k">Pesanan Siap</span><span class="v"><?php echo e($ps['siap_teks']); ?></span></div>
+
+                    <div class="dt-subtotal-row">
+                        <span>Subtotal</span>
+                        <span style="color:#0085FF;">Rp <?php echo $rpEn($ps['total_harga']); ?></span>
+                    </div>
+
+                    <div class="dt-order-actions">
+                        <?php if (!$ps['is_lunas']): ?>
+                            <button type="button"
+                                    class="dt-act-bayar"
+                                    onclick="bukaModalPembayaran(<?php echo $idPs; ?>, '<?php echo e($ps['kode_pesanan']); ?>', <?php echo (float) $ps['sisa_tagihan']; ?>, false)">
+                                Bayar
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </div>
             <?php endforeach; ?>
 
-            <?php if (count($daftarPesanan) > 1): ?><hr class="dt-sep"><?php endif; ?>
-            <div class="dt-row"><span class="k">Pembayaran</span><span class="v"><?php echo e($metodeText ?: '-'); ?></span></div>
-            <div class="dt-row"><span class="k">Status Pembayaran</span><span class="v"><?php echo $semuaLunas ? 'Lunas' : 'Belum Lunas'; ?></span></div>
-            <div class="dt-row"><span class="k">Pesanan Siap</span><span class="v"><?php echo e($pesananSiap); ?></span></div>
+            <?php if (count($daftarPesanan) > 1): ?>
+                <div class="dt-total">
+                    <span class="k">ID Transaksi · Total</span>
+                    <span class="v">TRX-<?php echo str_pad((string) $anchor['id_grup_pesanan'], 6, '0', STR_PAD_LEFT); ?> · Rp <?php echo $rpEn($totalHargaSemua); ?></span>
+                </div>
+            <?php endif; ?>
 
-            <div class="dt-total">
-                <span class="k">Total</span>
-                <span class="v">Rp <?php echo $rpEn($totalHarga); ?></span>
+            <div class="dt-batch-actions">
+                <?php if (count($daftarPesanan) > 1 && $jumlahBelumLunas > 0): ?>
+                    <button type="button"
+                            class="dt-bayar"
+                            onclick="bukaModalPembayaran(<?php echo (int) $pesananPertama['id_pesanan']; ?>, 'Semua Pesanan', <?php echo (float) $totalTagihanSemua; ?>, true)">
+                        Bayar Semua
+                    </button>
+                <?php endif; ?>
+                <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $pesananPertama['id_pesanan']; ?>" class="dt-act-nota">
+                    Cetak Nota
+                </a>
             </div>
 
-            <?php if (!$semuaLunas && $semuaSelesai): ?>
-                <button type="button" class="dt-bayar" onclick="bukaModalPembayaran()">Bayar</button>
-            <?php endif; ?>
-            <a href="<?php echo $base; ?>transaksi/nota?id=<?php echo (int) $pesananPertama['id_pesanan']; ?>" class="dt-nota">Cetak Nota</a>
             <a href="<?php echo $base; ?>pesanan" class="dt-semua">Semua Pesanan</a>
         </div>
     </div>
 </div>
 
+<!-- Modal Pembayaran (mendukung bayar per pesanan maupun bayar semua) -->
 <div id="modalPembayaranBatch" class="dt-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="judulPembayaranBatch" onclick="if (event.target === this) tutupModalPembayaran()">
     <form action="<?php echo $base; ?>transaksi/bayar" method="post" class="dt-modal-card">
         <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
-        <input type="hidden" name="id_pesanan" value="<?php echo (int) $pesananPertama['id_pesanan']; ?>">
-        <input type="hidden" name="bayar_batch" value="1">
-        <input type="hidden" name="redirect" value="pesanan/detail?id=<?php echo (int) $pesananPertama['id_pesanan']; ?>">
+        <input type="hidden" name="id_pesanan" id="payIdPesanan" value="<?php echo (int) $pesananPertama['id_pesanan']; ?>">
+        <input type="hidden" name="bayar_batch" id="payBatchFlag" value="0">
+        <input type="hidden" name="redirect" value="pesanan/detail?id=<?php echo (int) $anchor['id_pesanan']; ?>">
         <div class="dt-modal-icon" aria-hidden="true">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/></svg>
         </div>
         <h2 id="judulPembayaranBatch" class="dt-modal-title">Konfirmasi Pembayaran</h2>
-        <p class="dt-modal-desc">Pembayaran mencakup semua pesanan yang sudah selesai dalam transaksi ini.</p>
+        <p id="payModalDesc" class="dt-modal-desc">Pelunasan untuk pesanan terpilih.</p>
         <div class="dt-total" style="margin:0 0 20px;padding:14px 0;border-top:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;">
             <span class="k">Total tagihan</span>
-            <span class="v">Rp <?php echo $rpEn($totalTagihan); ?></span>
+            <span id="payModalTagihan" class="v">Rp <?php echo $rpEn($totalTagihanSemua); ?></span>
         </div>
         <p style="margin:0 0 10px;color:#334155;font-size:13px;font-weight:600;">Pilih metode pembayaran</p>
         <div class="dt-methods">
@@ -480,7 +559,14 @@ require_once __DIR__ . '/../includes/header.php';
     function kirimUbahStatus() {
         if (formAktif) document.getElementById(formAktif).submit();
     }
-    function bukaModalPembayaran() {
+    function bukaModalPembayaran(idPesanan, labelKode, tagihan, isBatch) {
+        document.getElementById('payIdPesanan').value = idPesanan;
+        document.getElementById('payBatchFlag').value = isBatch ? '1' : '0';
+        document.getElementById('payModalDesc').textContent = isBatch
+            ? 'Pelunasan sekaligus untuk seluruh pesanan yang belum dibayar pada transaksi ini.'
+            : 'Pelunasan khusus untuk pesanan ' + labelKode + '.';
+        document.getElementById('payModalTagihan').textContent = 'Rp ' + Number(tagihan).toLocaleString('en-US');
+        document.querySelectorAll('#modalPembayaranBatch input[name="metode"]').forEach(r => r.checked = false);
         document.getElementById('modalPembayaranBatch').classList.add('show');
     }
     function tutupModalPembayaran() {

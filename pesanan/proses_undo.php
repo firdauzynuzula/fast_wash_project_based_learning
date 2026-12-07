@@ -25,62 +25,30 @@ if ($idPesanan <= 0) {
     exit;
 }
 
-// Ambil status saat ini
-$stmt = $pdo->prepare("SELECT id_pesanan, kode_pesanan, status, status_bayar FROM pesanan WHERE id_pesanan = :id");
-$stmt->execute(['id' => $idPesanan]);
-$pesanan = $stmt->fetch();
-
-if (!$pesanan) {
-    $_SESSION['flash_error'] = 'Pesanan tidak ditemukan.';
-    header('Location: ' . $base . 'pesanan');
-    exit;
-}
-
-$statusSaatIni = $pesanan['status'];
-
-// Logika Undo: mundur 1 langkah
-$reverseMap = [
-    'diambil'     => 'selesai',
-    'selesai'     => 'diproses',
-    'diproses'    => 'diterima',
-    'dicuci'      => 'diterima',
-    'dikeringkan' => 'diterima',
-    'disetrika'   => 'diterima',
-    'diterima'    => null, // tidak bisa undo dari Diterima
-];
-
 $prevMap = [
     'diterima'    => null,
     'diproses'    => 'diterima',
-    'dicuci'      => 'diterima',
-    'dikeringkan' => 'diterima',
-    'disetrika'   => 'diterima',
     'selesai'     => 'diproses',
     'diambil'     => 'selesai',
 ];
 
-$idKaryawan = (int) ($_SESSION['id_karyawan'] ?? $_SESSION['user_id'] ?? 1);
-$cekKaryawan = $pdo->prepare("SELECT id_karyawan FROM karyawan WHERE id_karyawan = :id");
-$cekKaryawan->execute(['id' => $idKaryawan]);
-if (!$cekKaryawan->fetch()) {
-    $idKaryawan = (int) $pdo->query("SELECT id_karyawan FROM karyawan LIMIT 1")->fetchColumn() ?: 1;
-}
+$idPetugas = ambil_id_petugas($pdo);
 
 try {
     $pdo->beginTransaction();
 
-    $stmt = $pdo->prepare("SELECT status FROM pesanan WHERE id_pesanan = :id FOR UPDATE");
+    $stmt = $pdo->prepare("SELECT kode_pesanan, status FROM pesanan WHERE id_pesanan = :id FOR UPDATE");
     $stmt->execute(['id' => $idPesanan]);
-    $statusSekarang = $stmt->fetchColumn();
+    $row = $stmt->fetch();
 
-    if ($statusSekarang === false) {
+    if (!$row) {
         $pdo->rollBack();
         $_SESSION['flash_error'] = 'Pesanan tidak ditemukan.';
         header('Location: ' . $base . 'pesanan');
         exit;
     }
 
-    $statusSekarang = strtolower($statusSekarang);
+    $statusSekarang = strtolower($row['status']);
     $statusSebelum  = $prevMap[$statusSekarang] ?? null;
 
     if ($statusSebelum === null) {
@@ -91,20 +59,19 @@ try {
     $upd = $pdo->prepare("UPDATE pesanan SET status = :status WHERE id_pesanan = :id");
     $upd->execute(['status' => $statusSebelum, 'id' => $idPesanan]);
 
-    // Dicatat sebagai riwayat baru supaya jejak perubahan tetap utuh
     $riwayat = $pdo->prepare("
         INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
         VALUES (:id_pesanan, :id_karyawan, :status, NOW())
     ");
     $riwayat->execute([
         'id_pesanan'  => $idPesanan,
-        'id_karyawan' => $idKaryawan,
+        'id_karyawan' => $idPetugas,
         'status'      => $statusSebelum,
     ]);
 
     $pdo->commit();
 
-    kembaliDetail($idPesanan, 'flash_sukses', 'Status dikembalikan ke ' . ucfirst($statusSebelum) . '.');
+    kembaliDetail($idPesanan, 'flash_sukses', "Status pesanan {$row['kode_pesanan']} dikembalikan ke " . ucfirst($statusSebelum) . '.');
 
 } catch (Exception $e) {
     if ($pdo->inTransaction()) {

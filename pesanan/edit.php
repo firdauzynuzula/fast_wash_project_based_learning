@@ -14,17 +14,24 @@ $stmtPesanan = $pdo->prepare(
     "SELECT p.*,
             pl.nama AS nama_pelanggan,
             pl.no_telepon AS no_pelanggan,
-            k.nama AS nama_karyawan,
-            (SELECT string_agg(l.nama_layanan, ', ')
+            COALESCE((
+                SELECT u.nama
+                  FROM riwayat_status_pesanan rsp
+                  JOIN pengguna u ON u.id_pengguna = rsp.id_karyawan
+                 WHERE rsp.id_pesanan = p.id_pesanan
+                 ORDER BY rsp.waktu ASC, rsp.id_riwayat_status_pesanan ASC
+                 LIMIT 1
+            ), '-') AS nama_karyawan,
+            (SELECT string_agg(l.nama_layanan, ', ' ORDER BY d.id_detail_pesanan)
                FROM detail_pesanan d
                JOIN layanan l ON l.id_layanan = d.id_layanan
-              WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
-            (SELECT COALESCE(SUM(d.qty), 0)
+              WHERE d.id_pesanan = p.id_pesanan AND l.satuan <> 'paket') AS nama_layanan,
+            (SELECT COALESCE(SUM(CASE WHEN l.satuan <> 'paket' THEN d.qty ELSE 0 END), 0)
                FROM detail_pesanan d
+               JOIN layanan l ON l.id_layanan = d.id_layanan
               WHERE d.id_pesanan = p.id_pesanan) AS total_qty
        FROM pesanan p
-       JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-       LEFT JOIN karyawan k ON k.id_karyawan = p.id_karyawan
+       JOIN pengguna pl ON pl.id_pengguna = p.id_pelanggan
       WHERE p.id_pesanan = :id"
 );
 $stmtPesanan->execute(['id' => $id]);
@@ -39,7 +46,7 @@ if (!$pesanan) {
 $stmtRiwayat = $pdo->prepare(
     "SELECT r.*, k.nama AS nama_petugas
        FROM riwayat_status_pesanan r
-       LEFT JOIN karyawan k ON k.id_karyawan = r.id_karyawan
+       LEFT JOIN pengguna k ON k.id_pengguna = r.id_karyawan
       WHERE r.id_pesanan = :id
       ORDER BY r.waktu ASC"
 );
@@ -49,27 +56,16 @@ $riwayatList = $stmtRiwayat->fetchAll();
 // Ambil data transaksi bayar jika ada
 $stmtTrx = $pdo->prepare(
     "SELECT * FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'valid'
+      WHERE id_pesanan = :id AND status_transaksi = 'lunas'
       ORDER BY tanggal_bayar DESC LIMIT 1"
 );
 $stmtTrx->execute(['id' => $id]);
 $trxBayar = $stmtTrx->fetch();
 
-$currentStatus = strtolower($pesanan['status']);
-$isLunas       = ($pesanan['status_bayar'] === 'lunas');
-$metodeBayar   = $trxBayar ? strtoupper($trxBayar['jenis_pembayaran']) : 'TUNAI';
-$stmtBatchStatus = $pdo->prepare("
-    SELECT COUNT(*)
-      FROM pesanan
-     WHERE id_pelanggan = :id_pelanggan
-       AND tanggal_pesan = :tanggal_pesan
-       AND status <> 'selesai'
-");
-$stmtBatchStatus->execute([
-    'id_pelanggan' => $pesanan['id_pelanggan'],
-    'tanggal_pesan' => $pesanan['tanggal_pesan'],
-]);
-$semuaBatchSelesai = (int) $stmtBatchStatus->fetchColumn() === 0;
+$currentStatus     = strtolower($pesanan['status']);
+$isLunas           = ($pesanan['status_bayar'] === 'lunas');
+$metodeBayar       = $trxBayar ? strtoupper($trxBayar['jenis_pembayaran']) : 'TUNAI';
+$semuaBatchSelesai = true;
 
 // Alur 4 Tahapan Utama (diterima - diproses - selesai - diambil)
 $flow = [
@@ -80,24 +76,6 @@ $flow = [
         'next_btn' => 'Ubah Ke Diproses',
     ],
     'diproses' => [
-        'urutan'   => 2,
-        'label'    => 'Diproses',
-        'next'     => 'selesai',
-        'next_btn' => 'Ubah Ke Selesai',
-    ],
-    'dicuci' => [
-        'urutan'   => 2,
-        'label'    => 'Diproses',
-        'next'     => 'selesai',
-        'next_btn' => 'Ubah Ke Selesai',
-    ],
-    'dikeringkan' => [
-        'urutan'   => 2,
-        'label'    => 'Diproses',
-        'next'     => 'selesai',
-        'next_btn' => 'Ubah Ke Selesai',
-    ],
-    'disetrika' => [
         'urutan'   => 2,
         'label'    => 'Diproses',
         'next'     => 'selesai',
@@ -121,9 +99,6 @@ $flow = [
 $currentStep = 1; // default: Diterima
 switch ($currentStatus) {
     case 'diproses':
-    case 'dicuci':
-    case 'dikeringkan':
-    case 'disetrika':
         $currentStep = 2;
         break;
     case 'selesai':

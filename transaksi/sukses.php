@@ -18,15 +18,16 @@ $stmt = $pdo->prepare("
            p.status_bayar,
            p.total_harga,
            pl.nama AS nama_pelanggan,
-           (SELECT string_agg(l.nama_layanan, ', ')
+           (SELECT string_agg(l.nama_layanan, ', ' ORDER BY d.id_detail_pesanan)
               FROM detail_pesanan d
               JOIN layanan l ON l.id_layanan = d.id_layanan
-             WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
-           (SELECT COALESCE(SUM(d.qty), 0)
+             WHERE d.id_pesanan = p.id_pesanan AND l.satuan <> 'paket') AS nama_layanan,
+           (SELECT COALESCE(SUM(CASE WHEN l.satuan <> 'paket' THEN d.qty ELSE 0 END), 0)
               FROM detail_pesanan d
+              JOIN layanan l ON l.id_layanan = d.id_layanan
              WHERE d.id_pesanan = p.id_pesanan) AS total_qty
       FROM pesanan p
-      JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+      JOIN pengguna pl ON pl.id_pengguna = p.id_pelanggan
      WHERE p.id_pesanan = :id
 ");
 $stmt->execute(['id' => $id]);

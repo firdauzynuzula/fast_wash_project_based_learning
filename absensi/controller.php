@@ -38,11 +38,7 @@ function absensi_tampilkan_halaman(PDO $pdo, string $base): void
         exit('Akun karyawan tidak valid atau data profil karyawan belum terhubung.');
     }
 
-    // Pengaman idempoten: jika karyawan sudah login sejak kemarin (pergantian hari),
-    // otomatis lakukan check-in untuk tanggal hari ini.
-    absensi_checkin_otomatis($pdo, $idKaryawan, $userId);
-
-    // Ambil data absensi hari ini
+    // Kehadiran otomatis berasal dari sesi autentikasi, bukan check-in halaman ini.
     $hariIni     = date('Y-m-d');
     $today       = absensi_hari_ini($pdo, $idKaryawan, $hariIni);
     $sudahMasuk  = $today && !empty($today['jam_masuk']);
@@ -89,19 +85,6 @@ function absensi_proses_aksi(PDO $pdo, string $base): void
         exit;
     }
 
-    $aksi  = trim($_POST['aksi'] ?? '');
-    $pesan = '';
-
-    if ($aksi === 'checkout') {
-        $res   = absensi_checkout($pdo, $idKaryawan, $userId);
-        $pesan = $res['message'];
-    } elseif ($aksi === 'checkin') {
-        $res   = absensi_checkin_otomatis($pdo, $idKaryawan, $userId);
-        $pesan = $res['message'];
-    } else {
-        $pesan = 'Aksi presensi tidak dikenali.';
-    }
-
-    header('Location: ' . $base . 'absensi?pesan=' . urlencode($pesan));
+    header('Location: ' . $base . 'absensi?pesan=' . urlencode('Kehadiran dicatat otomatis saat login dan logout.'));
     exit;
 }

@@ -98,3 +98,38 @@ function hapus_reset_token(string $token): void
         }
     }
 }
+
+/**
+ * Mengambil ID pengguna petugas (pemilik/karyawan) yang sedang login dan valid di database.
+ */
+function ambil_id_petugas(PDO $pdo): int
+{
+    $kandidat = (int) ($_SESSION['user_id'] ?? $_SESSION['id_karyawan'] ?? 0);
+    if ($kandidat > 0) {
+        $stmt = $pdo->prepare("
+            SELECT u.id_pengguna
+              FROM pengguna u
+              JOIN role r ON r.id_role = u.id_role
+             WHERE u.id_pengguna = :id
+               AND r.nama_role IN ('pemilik', 'karyawan')
+             LIMIT 1
+        ");
+        $stmt->execute([':id' => $kandidat]);
+        $id = $stmt->fetchColumn();
+        if ($id) {
+            return (int) $id;
+        }
+    }
+
+    $fallback = $pdo->query("
+        SELECT u.id_pengguna
+          FROM pengguna u
+          JOIN role r ON r.id_role = u.id_role
+         WHERE r.nama_role IN ('karyawan', 'pemilik')
+           AND u.is_active = TRUE
+         ORDER BY CASE WHEN r.nama_role = 'karyawan' THEN 0 ELSE 1 END, u.id_pengguna ASC
+         LIMIT 1
+    ")->fetchColumn();
+
+    return (int) ($fallback ?: 1);
+}

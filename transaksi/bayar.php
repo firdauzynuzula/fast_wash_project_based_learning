@@ -22,7 +22,7 @@ if (!in_array($metode, ['tunai', 'qris', 'transfer'], true)) {
 }
 
 $stmt = $pdo->prepare("
-    SELECT id_pesanan, kode_pesanan, id_pelanggan, tanggal_pesan
+    SELECT id_pesanan, kode_pesanan, id_grup_pesanan
       FROM pesanan
      WHERE id_pesanan = :id
 ");
@@ -35,12 +35,7 @@ if (!$pesanan) {
     exit;
 }
 
-$idKaryawan = (int) ($_SESSION['id_karyawan'] ?? $_SESSION['user_id'] ?? 1);
-$checkKaryawan = $pdo->prepare("SELECT id_karyawan FROM karyawan WHERE id_karyawan = :id");
-$checkKaryawan->execute(['id' => $idKaryawan]);
-if (!$checkKaryawan->fetch()) {
-    $idKaryawan = (int) $pdo->query("SELECT id_karyawan FROM karyawan LIMIT 1")->fetchColumn() ?: 1;
-}
+$idPetugas = ambil_id_petugas($pdo);
 
 try {
     $pdo->beginTransaction();
@@ -48,15 +43,11 @@ try {
     $stmtLockGroup = $pdo->prepare("
         SELECT id_pesanan
           FROM pesanan
-         WHERE id_pelanggan = :id_pelanggan
-           AND tanggal_pesan = :tanggal_pesan
+         WHERE id_grup_pesanan = :id_grup
          ORDER BY id_pesanan
          FOR UPDATE
     ");
-    $stmtLockGroup->execute([
-        'id_pelanggan' => $pesanan['id_pelanggan'],
-        'tanggal_pesan' => $pesanan['tanggal_pesan'],
-    ]);
+    $stmtLockGroup->execute(['id_grup' => $pesanan['id_grup_pesanan']]);
 
     $stmtGroup = $pdo->prepare("
         SELECT p.id_pesanan,
@@ -68,19 +59,17 @@ try {
                    SELECT SUM(t.jumlah_bayar)
                      FROM riwayat_transaksi t
                     WHERE t.id_pesanan = p.id_pesanan
-                      AND t.status_transaksi = 'valid'
+                      AND t.status_transaksi = 'lunas'
                ), 0) AS total_dibayar
           FROM pesanan p
-         WHERE p.id_pelanggan = :id_pelanggan
-           AND p.tanggal_pesan = :tanggal_pesan
+         WHERE p.id_grup_pesanan = :id_grup
          ORDER BY p.id_pesanan
     ");
-    $stmtGroup->execute([
-        'id_pelanggan' => $pesanan['id_pelanggan'],
-        'tanggal_pesan' => $pesanan['tanggal_pesan'],
-    ]);
+    $stmtGroup->execute(['id_grup' => $pesanan['id_grup_pesanan']]);
     $grupPesanan = $stmtGroup->fetchAll();
 
+    // Bayar hanya pesanan yang dipilih (atau seluruh pesanan belum lunas dalam transaksi jika bayar_batch = 1)
+    // Tidak memaksa pesanan lain harus selesai terlebih dahulu agar pesanan kilat dapat dibayar kapan saja.
     $pesananBelumLunas = array_values(array_filter(
         $grupPesanan,
         static fn(array $item): bool => $item['status_bayar'] !== 'lunas'
@@ -96,25 +85,27 @@ try {
         exit;
     }
 
-    foreach ($grupPesanan as $item) {
-        if ($item['status'] !== 'selesai') {
-            $pdo->rollBack();
-            $_SESSION['flash_error'] = 'Pembayaran baru dapat dikonfirmasi setelah semua pesanan selesai.';
-            header('Location: ' . $target);
-            exit;
-        }
-    }
-
     $stmtBayar = $pdo->prepare("
         INSERT INTO riwayat_transaksi (
             id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi
         ) VALUES (
-            :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'valid'
+            :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'lunas'
         )
     ");
+    $stmtStatusBayar = $pdo->prepare("
+        UPDATE pesanan
+           SET status_bayar = :status_bayar
+         WHERE id_pesanan = :id_pesanan
+    ");
 
-    $totalDibayar = 0.0;
+    $stmtLog = $pdo->prepare("
+        INSERT INTO log_aktifitas (id_pengguna, id_pesanan, waktu, kategori, aksi, deskripsi, ip_address)
+        VALUES (:id_pengguna, :id_pesanan, NOW(), 'Transaksi', 'PEMBAYARAN', :deskripsi, :ip)
+    ");
+
+    $totalDibayar         = 0.0;
     $jumlahPesananDibayar = 0;
+
     foreach ($pesananBelumLunas as $item) {
         $jumlahBayar = max(0, (float) $item['total_harga'] - (float) $item['total_dibayar']);
         if ($jumlahBayar <= 0) {
@@ -122,18 +113,32 @@ try {
         }
 
         $stmtBayar->execute([
-            'id_karyawan'      => $idKaryawan,
+            'id_karyawan'      => $idPetugas,
             'id_pesanan'       => $item['id_pesanan'],
             'jumlah_bayar'     => $jumlahBayar,
             'jenis_pembayaran' => $metode,
         ]);
+
+        $totalDibayarPesanan = (float) $item['total_dibayar'] + $jumlahBayar;
+        $stmtStatusBayar->execute([
+            'status_bayar' => $totalDibayarPesanan >= (float) $item['total_harga'] ? 'lunas' : 'sebagian',
+            'id_pesanan'   => $item['id_pesanan'],
+        ]);
+
+        $stmtLog->execute([
+            'id_pengguna' => $idPetugas,
+            'id_pesanan'  => $item['id_pesanan'],
+            'deskripsi'   => 'Menerima pembayaran ' . strtoupper($metode) . ' untuk pesanan ' . $item['kode_pesanan'] . ' sebesar Rp ' . number_format($jumlahBayar, 0, ',', '.'),
+            'ip'          => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+        ]);
+
         $totalDibayar += $jumlahBayar;
         $jumlahPesananDibayar++;
     }
 
     $pdo->commit();
 
-    if ($bayarBatch) {
+    if ($bayarBatch && $jumlahPesananDibayar > 1) {
         $_SESSION['flash_sukses'] = 'Pembayaran ' . $jumlahPesananDibayar
             . ' pesanan sebesar Rp ' . number_format($totalDibayar, 0, ',', '.')
             . ' (' . strtoupper($metode) . ') berhasil dikonfirmasi.';

@@ -8,15 +8,35 @@ $breadcrumb = [
     ['label' => 'Pesanan Baru', 'url' => ''],
 ];
 
-// Ambil daftar pelanggan terdaftar
-$stmtPelanggan = $pdo->query("SELECT id_pelanggan, nama, no_telepon FROM pelanggan ORDER BY nama ASC");
+// Ambil daftar pelanggan terdaftar dari tabel pengguna
+$stmtPelanggan = $pdo->query("
+    SELECT u.id_pengguna AS id_pelanggan, u.nama, u.no_telepon
+      FROM pengguna u
+      JOIN role r ON r.id_role = u.id_role
+     WHERE r.nama_role = 'pelanggan'
+       AND u.is_active = TRUE
+     ORDER BY u.nama ASC
+");
 $pelanggan = $stmtPelanggan->fetchAll();
 
-// Ambil daftar layanan aktif yang unik
+// Harga layanan cepat berasal dari katalog layanan, bukan angka yang ditanam di form.
+$stmtLayananCepat = $pdo->query("
+    SELECT harga
+      FROM layanan
+     WHERE is_active = TRUE
+       AND satuan = 'paket'
+       AND nama_layanan ILIKE '%Cepat%'
+     ORDER BY id_layanan
+     LIMIT 1
+");
+$hargaLayananCepat = (float) ($stmtLayananCepat->fetchColumn() ?: 0);
+
+// Ambil daftar layanan reguler aktif yang unik
 $sqlLayanan = "SELECT * FROM (
     SELECT DISTINCT ON (nama_layanan) id_layanan, nama_layanan, harga, satuan, durasi_jam 
     FROM layanan 
-    WHERE is_active = true 
+    WHERE is_active = true
+      AND satuan <> 'paket'
     ORDER BY nama_layanan, id_layanan
 ) t ORDER BY t.id_layanan";
 $layanan = $pdo->query($sqlLayanan)->fetchAll();
@@ -228,7 +248,9 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="p-4 border border-slate-200 rounded-2xl bg-white mb-6 flex items-center justify-between">
                 <div>
                     <div class="font-bold text-sm text-slate-800">Layanan Cepat</div>
-                    <div class="text-xs text-slate-400 mt-0.5">Siap dalam 6 jam | +Rp 10,000</div>
+                    <div class="text-xs text-slate-400 mt-0.5"><?php echo $hargaLayananCepat > 0
+                        ? 'Siap dalam 6 jam | +Rp ' . number_format($hargaLayananCepat, 0, ',', '.')
+                        : 'Belum tersedia di katalog layanan'; ?></div>
                 </div>
                 <div>
                     <input type="checkbox"
@@ -236,7 +258,8 @@ require_once __DIR__ . '/../includes/header.php';
                            id="checkLayananCepat"
                            value="1"
                            onchange="hitungRingkasan()"
-                           class="w-5 h-5 rounded-lg border-slate-300 text-[#0085ff] focus:ring-[#0085ff] cursor-pointer">
+                           class="w-5 h-5 rounded-lg border-slate-300 text-[#0085ff] focus:ring-[#0085ff] cursor-pointer"
+                           <?php echo $hargaLayananCepat <= 0 ? 'disabled' : ''; ?>>
                 </div>
             </div>
 
@@ -386,13 +409,13 @@ function hitungRingkasan() {
     const metode      = radMetode ? radMetode.value.toUpperCase() : 'TUNAI';
 
     const subtotal   = Math.round(berat * hargaKg);
-    const biayaCepat = isExpress ? 10000 : 0;
+    const biayaCepat = isExpress ? <?php echo json_encode($hargaLayananCepat); ?> : 0;
     const total      = subtotal + biayaCepat;
 
     // Update elemen DOM ringkasan
     document.getElementById('ringkasanLayananNama').textContent = namaLayanan;
     document.getElementById('ringkasanBeratPerhitungan').textContent = berat + ' kg × Rp ' + hargaKg.toLocaleString('id-ID');
-    document.getElementById('ringkasanLayananCepat').textContent = isExpress ? '10,000' : '-';
+    document.getElementById('ringkasanLayananCepat').textContent = isExpress ? biayaCepat.toLocaleString('id-ID') : '-';
     document.getElementById('ringkasanMetodeBayar').textContent = (metode === 'TUNAI' ? 'Tunai' : (metode === 'QRIS' ? 'QRIS' : 'Transfer'));
     document.getElementById('ringkasanPesananSiap').textContent = isExpress ? 'dalam 6 jam' : ('dalam ' + durasi);
     document.getElementById('ringkasanTotalHarga').textContent = 'Rp ' + total.toLocaleString('id-ID');
