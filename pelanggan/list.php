@@ -19,9 +19,25 @@
     $dbError = '';
 
     try {
-        $sql = "SELECT id_pelanggan, nama, no_telepon, alamat, tanggal_daftar
-                FROM pelanggan
-                ORDER BY id_pelanggan DESC";
+       $sql = "
+        SELECT
+            p.id_pelanggan,
+            p.nama,
+            p.no_telepon,
+            p.alamat,
+            p.tanggal_daftar,
+            COUNT(ps.id_pesanan) AS total_pesanan
+        FROM pelanggan p
+        LEFT JOIN pesanan ps
+            ON p.id_pelanggan = ps.id_pelanggan
+        GROUP BY
+            p.id_pelanggan,
+            p.nama,
+            p.no_telepon,
+            p.alamat,
+            p.tanggal_daftar
+        ORDER BY p.id_pelanggan DESC
+    ";
 
         $stmt = $pdo->query($sql);
         $dataDatabase = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -33,7 +49,7 @@
                 'id'           => $data['id_pelanggan'],
                 'nama'         => $data['nama'],
                 'wa'           => $data['no_telepon'],
-                'pesanan'      => 0,
+                'pesanan'      => (int) $data['total_pesanan'],
                 'pengeluaran'  => 0,
                 'warna'        => $warnaAvatar[$i % count($warnaAvatar)]
             ];
@@ -101,10 +117,48 @@
     .customer-figma .cf-blue { background:#e4f2ff; color:#0877d8; }.customer-figma .cf-slate { background:#e8edf4; color:#52627a; }.customer-figma .cf-sky { background:#e0f3ff; color:#1683bd; }.customer-figma .cf-violet { background:#f1e5ff; color:#9254d8; }.customer-figma .cf-teal { background:#d8fbf2; color:#0d967d; }.customer-figma .cf-indigo { background:#e5eaff; color:#5867d9; }
     .customer-figma .cf-number,.customer-figma .cf-money { text-align:center; }
     .customer-figma .cf-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 15px; border-top:1px solid #edf1f6; background:#fbfcfe; color:#8293ac; font-size:10px; }
-    .customer-figma .cf-pages { display:flex; align-items:center; gap:5px; }
-    .customer-figma .cf-page { min-width:24px; height:24px; padding:0 7px; border:1px solid #dfe7f1; border-radius:6px; background:#fff; color:#52627a; font-size:10px; cursor:pointer; }
-    .customer-figma .cf-page.active { border-color:#0785f9; background:#0785f9; color:#fff; }
-    .customer-figma .cf-page:disabled { opacity:.45; cursor:not-allowed; }
+    /* Tampilan pagination seperti desain referensi */
+.customer-figma .cf-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+}
+
+.customer-figma .cf-pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.customer-figma .cf-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid #dfe7f1;
+    border-radius: 20px;
+    background: #fff;
+    color: #40516c;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.customer-figma .cf-page.active {
+    border-color: #0785f9;
+    background: #0785f9;
+    color: #fff;
+}
+
+.customer-figma .cf-page:disabled {
+    background: #f8fafc;
+    color: #cbd5e1;
+    opacity: 1;
+    cursor: not-allowed;
+}
     .cf-modal { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:18px; background:#10243d80; }
     .cf-modal.open { display:flex; }
     .cf-modal-card { width:100%; max-width:420px; padding:22px; border-radius:15px; background:#fff; box-shadow:0 18px 55px #10243d35; }
@@ -320,6 +374,85 @@
         border-color: #0d84f5;
     }
 
+    .cf-detail-btn {
+    display: inline-block;
+    padding: 7px 14px;
+    background: #eff6ff;
+    color: #2563eb;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+.cf-detail-btn:hover {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* Menggeser panel tabel lebih dekat ke sidebar */
+.customer-figma .cf-panel {
+    position: relative;
+    left: -20px;
+    width: calc(100% + 20px);
+}
+
+/* Memperbesar ukuran tulisan halaman pelanggan */
+.customer-figma .cf-panel-title {
+    font-size: 16px;
+}
+
+.customer-figma .cf-count {
+    font-size: 12px;
+}
+
+.customer-figma .cf-control {
+    font-size: 14px;
+}
+
+.customer-figma table th {
+    font-size: 13px;
+    padding: 14px 16px;
+}
+
+.customer-figma table tbody td {
+    font-size: 14px !important;
+    padding-top: 19px !important;
+    padding-bottom: 19px !important;
+}
+
+.customer-figma .cf-foot {
+    font-size: 13px;
+}
+
+.customer-figma .cf-page {
+    font-size: 13px;
+}
+
+/* Merapikan kolom Aksi */
+.customer-figma table th:last-child,
+.customer-figma table td:last-child {
+    width: 100px;
+    min-width: 100px;
+    text-align: center;
+}
+
+/* Merapikan tombol Edit */
+.customer-figma .cf-detail-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 65px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
     </style>
 
     <div class="customer-figma">
@@ -402,35 +535,36 @@
             </div>
             <div class="cf-table-wrap">
                 <table>
-                    <thead><tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th class="cf-number">Total Pesanan</th><th class="cf-money">Total Pengeluaran</th></tr></thead>
+                    <thead><tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th class="cf-number">Total Pesanan</th><th class="cf-money">Total Pengeluaran</th><th>Aksi</th></tr></thead>
                     <tbody id="cfRows"></tbody>
                 </table>
             <div class="cf-foot">
         <span id="cfInfo">Menampilkan 0 dari 0 pelanggan</span>
 
-        <div class="cf-pages">
-            <button class="cf-page" id="cfPrev" type="button"
-                    onclick="cfChangePage(-1)">
-                Sebelumnya
-            </button>
+        <div class="cf-foot">
+    <button type="button" id="cfPrev"
+            class="cf-page" onclick="cfChangePage(-1)">
+        Sebelumnya
+    </button>
 
-            <div id="cfPageNumbers" style="display:flex; gap:6px;"></div>
+    <div class="cf-pages" id="cfPageNumbers"></div>
 
-            <button class="cf-page" id="cfNext" type="button"
-                    onclick="cfChangePage(1)">
-                Berikutnya
-            </button>
-        </div>
+    <button type="button" id="cfNext"
+            class="cf-page" onclick="cfChangePage(1)">
+        Berikutnya
+    </button>
+</div>
     </div>
         </section>
     </div>
 
     <div class="cf-modal" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfModalTitle">
-        <div class="cf-modal-card">
+        <div class="cf-modal-card"> 
             <h3 id="cfModalTitle">Tambah Pelanggan</h3>
-            <form id="cfForm" action="../pelanggan/proses_tambah" method="POST">
-                <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-            <!-- Nama Pelanggan -->
+           <form id="cfForm" action="../pelanggan/proses_tambah" method="POST">
+     <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+
+    <input type="hidden" name="id_pelanggan" id="cfCustomerId">
     <label>
         <span class="cf-label-text">Nama Pelanggan</span>
 
@@ -475,7 +609,7 @@
     >
         </div>
     </label>
-                <div class="cf-modal-actions"><button type="button" onclick="cfCloseModal()">Batal</button><button type="submit">Simpan</button></div>
+                <div class="cf-modal-actions"><button type="button" onclick="cfCloseModal()">Batal</button><button type="submit" id="cfSubmitButton">Simpan</button></div>
             </form>
         </div>
     </div>
@@ -498,30 +632,162 @@
     const cfEsc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function cfFiltered() {
         const q = document.getElementById('cfSearch').value.toLowerCase().trim();
-        let rows = cfCustomers.filter(c => (c.nama + ' ' + c.no_telepon).toLowerCase().includes(q));
+        let rows = cfCustomers.filter(c => (c.nama + ' ' + c.wa).toLowerCase().includes(q));    
         const order = document.getElementById('cfOrder').value;
         const spend = document.getElementById('cfSpend').value;
         if (order) rows.sort((a,b) => order === 'desc' ? b.pesanan-a.pesanan : a.pesanan-b.pesanan);
         if (spend) rows.sort((a,b) => spend === 'desc' ? b.pengeluaran-a.pengeluaran : a.pengeluaran-b.pengeluaran);
         return rows;
     }
-    function cfRender() {
-        const rows = cfFiltered();
-        const pages = Math.max(1, Math.ceil(rows.length / cfPerPage));
-        cfPage = Math.min(cfPage, pages);
-        const visible = rows.slice((cfPage-1)*cfPerPage, cfPage*cfPerPage);
-        document.getElementById('cfRows').innerHTML = visible.length ? visible.map(c => {
-            const initials = c.nama.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-            return `<tr><td><div class="cf-person"><span class="cf-avatar cf-${c.warna}">${cfEsc(initials)}</span><span>${cfEsc(c.nama)}</span></div></td><td>${cfEsc(c.wa)}</td><td class="cf-number">${c.pesanan} Pesanan</td><td class="cf-money">${cfMoney(c.pengeluaran)}</td></tr>`;
-        }).join('') : '<tr><td colspan="4" style="text-align:center;padding:24px;color:#91a2bc">Data pelanggan tidak ditemukan</td></tr>';
-        document.getElementById('cfInfo').textContent = `Menampilkan ${visible.length} dari ${rows.length === 6 ? 142 : rows.length} pelanggan`;
-        document.getElementById('cfPage1').textContent = cfPage;
-        document.getElementById('cfPrev').disabled = cfPage === 1;
-        document.getElementById('cfNext').disabled = cfPage >= pages;
+        
+function cfRender() {
+    const rows = cfFiltered();
+    const pages = Math.max(1, Math.ceil(rows.length / cfPerPage));
+
+    cfPage = Math.min(cfPage, pages);
+
+    const visible = rows.slice(
+        (cfPage - 1) * cfPerPage,
+        cfPage * cfPerPage
+    );
+
+    document.getElementById('cfRows').innerHTML = visible.length
+        ? visible.map(c => {
+            const initials = c.nama
+                .split(/\s+/)
+                .slice(0, 2)
+                .map(x => x[0])
+                .join('')
+                .toUpperCase();
+
+            return `
+                <tr>
+                    <td>
+                        <div class="cf-person">
+                            <span class="cf-avatar cf-${c.warna}">
+                                ${cfEsc(initials)}
+                            </span>
+                            <span>${cfEsc(c.nama)}</span>
+                        </div>
+                    </td>
+
+                    <td>${cfEsc(c.wa)}</td>
+
+                    <td class="cf-number">
+                        ${c.pesanan} Pesanan
+                    </td>
+
+                    <td class="cf-money">
+                        ${cfMoney(c.pengeluaran)}
+                    </td>
+
+                    <td>
+                        <button
+                            type="button"
+                            class="cf-detail-btn"
+                            onclick="cfOpenEditModal(${Number(c.id)})">
+                            Edit
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('')
+        : '<tr><td colspan="5" style="text-align:center;padding:24px;color:#91a2bc">Data pelanggan tidak ditemukan</td></tr>';
+
+    // Membuat nomor halaman
+    const pageNumbers = document.getElementById('cfPageNumbers');
+
+    pageNumbers.innerHTML = Array.from(
+        { length: pages },
+        (_, i) => {
+            const page = i + 1;
+
+            return `
+                <button
+                    type="button"
+                    class="cf-page ${page === cfPage ? 'active' : ''}"
+                    onclick="cfGoToPage(${page})">
+                    ${page}
+                </button>
+            `;
+        }
+    ).join('');
+
+    document.getElementById('cfPrev').disabled = cfPage === 1;
+    document.getElementById('cfNext').disabled = cfPage >= pages;
+} // PENTING: cfRender ditutup di sini!
+
+// Tombol Sebelumnya dan Berikutnya
+function cfChangePage(n) {
+    cfPage += n;
+    cfRender();
+}
+
+// Klik nomor halaman
+function cfGoToPage(page) {
+    cfPage = page;
+    cfRender();
+}
+
+// Modal tambah pelanggan
+function cfOpenModal() {
+    const form = document.getElementById('cfForm');
+
+    form.reset();
+    form.action = '../pelanggan/proses_tambah';
+
+    document.getElementById('cfCustomerId').value = '';
+    document.getElementById('cfModalTitle').textContent = 'Tambah Pelanggan';
+    document.getElementById('cfSubmitButton').textContent = 'Simpan';
+
+    document.getElementById('cfModal').classList.add('open');
+    document.getElementById('cfName').focus();
+}
+
+// Modal edit pelanggan
+function cfOpenEditModal(id) {
+    const pelanggan = cfCustomers.find(c => Number(c.id) === Number(id));
+
+    if (!pelanggan) {
+        alert('Data pelanggan tidak ditemukan.');
+        return;
     }
-    function cfChangePage(n) { cfPage += n; cfRender(); }
-    function cfOpenModal() { document.getElementById('cfModal').classList.add('open'); document.getElementById('cfName').focus(); }
-    function cfCloseModal() { document.getElementById('cfModal').classList.remove('open'); }
+
+    const form = document.getElementById('cfForm');
+
+    form.reset();
+    form.action = '../pelanggan/proses_edit';
+
+    document.getElementById('cfCustomerId').value = pelanggan.id;
+    document.getElementById('cfName').value = pelanggan.nama;
+    document.getElementById('cfPhone').value = pelanggan.wa;
+
+    document.getElementById('cfModalTitle').textContent = 'Edit Data Pelanggan';
+    document.getElementById('cfSubmitButton').textContent = 'Simpan Perubahan';
+
+    document.getElementById('cfModal').classList.add('open');
+}
+
+function cfCloseModal() {
+    document.getElementById('cfModal').classList.remove('open');
+}
+
+// Event listener pencarian dan filter (cukup satu kali)
+document.getElementById('cfSearch').addEventListener('input', () => {
+    cfPage = 1;
+    cfRender();
+});
+
+document.getElementById('cfOrder').addEventListener('change', () => {
+    cfPage = 1;
+    cfRender();
+});
+
+document.getElementById('cfSpend').addEventListener('change', () => {
+    cfPage = 1;
+    cfRender();
+});
+
     document.getElementById('cfSearch').addEventListener('input', () => { cfPage=1; cfRender(); });
     document.getElementById('cfOrder').addEventListener('change', () => { cfPage=1; cfRender(); });
     document.getElementById('cfSpend').addEventListener('change', () => { cfPage=1; cfRender(); });
@@ -541,108 +807,6 @@
         const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='data-pelanggan.csv'; a.click(); URL.revokeObjectURL(a.href);
     }
     cfRender();
-    </script>
-
-    <script>
-
-        let cfCurrentPage = 1;
-        const cfPerPage = 6;
-
-        const cfTable = document.querySelector('.customer-figma table');
-        const cfTbody = cfTable ? cfTable.querySelector('tbody') : null;
-
-        const cfRows = cfTbody
-            ? Array.from(cfTbody.querySelectorAll('tr'))
-            : [];
-
-        const cfTotalData = cfRows.length;
-        const cfTotalPages = Math.ceil(cfTotalData / cfPerPage);
-
-        function cfChangePage(direction) {
-            cfCurrentPage += direction;
-
-            if (cfCurrentPage < 1) {
-                cfCurrentPage = 1;
-            }
-
-            if (cfCurrentPage > cfTotalPages) {
-                cfCurrentPage = cfTotalPages;
-            }
-
-            cfRenderPagination();
-        }
-
-        function cfGoToPage(page) {
-            cfCurrentPage = page;
-            cfRenderPagination();
-        }
-
-        function cfRenderPagination() {
-            if (!cfTbody) return;
-
-            const startIndex = (cfCurrentPage - 1) * cfPerPage;
-            const endIndex = startIndex + cfPerPage;
-
-            cfRows.forEach((row, index) => {
-                row.style.display =
-                    index >= startIndex && index < endIndex ? '' : 'none';
-            });
-
-            const startData = cfTotalData === 0 ? 0 : startIndex + 1;
-            const endData = Math.min(startIndex + cfPerPage, cfTotalData);
-
-            const cfInfo = document.getElementById('cfInfo');
-
-            if (cfInfo) {
-                cfInfo.textContent =
-                    `Menampilkan ${startData}-${endData} dari ${cfTotalData} pelanggan`;
-            }
-
-            const cfPrev = document.getElementById('cfPrev');
-            const cfNext = document.getElementById('cfNext');
-
-            if (cfPrev) {
-                cfPrev.disabled = cfCurrentPage === 1;
-            }
-
-            if (cfNext) {
-                cfNext.disabled =
-                    cfCurrentPage === cfTotalPages || cfTotalPages === 0;
-            }
-
-            const cfPageNumbers = document.getElementById('cfPageNumbers');
-
-            if (!cfPageNumbers) return;
-
-            cfPageNumbers.innerHTML = '';
-
-            let startPage = Math.max(1, cfCurrentPage - 1);
-            let endPage = Math.min(cfTotalPages, startPage + 2);
-
-            if (endPage - startPage < 2) {
-                startPage = Math.max(1, endPage - 2);
-            }
-
-            for (let page = startPage; page <= endPage; page++) {
-                const button = document.createElement('button');
-
-                button.type = 'button';
-                button.textContent = page;
-                button.className = 'cf-page';
-
-                if (page === cfCurrentPage) {
-                    button.classList.add('active');
-                }
-
-                button.addEventListener('click', function () {
-                    cfGoToPage(page);
-                });
-
-                cfPageNumbers.appendChild(button);
-            }
-        }
-
-        cfRenderPagination();
     </script>
 
     <?php require_once __DIR__ . '/../includes/footer.php'; ?>  
