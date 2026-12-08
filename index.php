@@ -21,8 +21,10 @@ $routes = [
     'auth/proses_register'       => 'auth/proses_register.php',
     'auth/logout'                => 'auth/logout.php',
 
-    'pelanggan/list'          => 'pelanggan/list.php',
+    'pelanggan/list'   => 'pelanggan/list.php',
+    'pelanggan/detail' => 'pelanggan/detail.php',
     'pelanggan/proses_tambah' => 'pelanggan/proses_tambah.php',
+    'pelanggan/proses_edit' => 'pelanggan/proses_edit.php',
 
     'pesanan'              => 'pesanan/list.php',
     'pesanan/tambah'       => 'pesanan/tambah.php',

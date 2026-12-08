@@ -18,15 +18,23 @@ $pelangganJs = array_map(fn($p) => [
 ], $pelanggan);
 
 // Layanan aktif yang unik
-$sqlLayanan = "SELECT * FROM (
-    SELECT DISTINCT ON (nama_layanan) id_layanan, nama_layanan, harga, satuan, durasi_jam
-    FROM layanan
-    WHERE is_active = true
-      AND delete_at IS NULL
-    ORDER BY nama_layanan, id_layanan
-) t ORDER BY t.id_layanan";
+$sqlLayanan = "
+    SELECT * FROM (
+        SELECT DISTINCT ON (nama_layanan)
+            id_layanan,
+            nama_layanan,
+            harga,
+            satuan,
+            durasi_jam
+        FROM layanan
+        WHERE is_active = true
+        ORDER BY nama_layanan, id_layanan
+    ) t ORDER BY t.id_layanan";
+
 $layanan = $pdo->query($sqlLayanan)->fetchAll();
 
+$flashError = $_SESSION['flash_error'] ?? null;
+unset($_SESSION['flash_error']);
 $flashError = $_SESSION['flash_error'] ?? null;
 unset($_SESSION['flash_error']);
 
