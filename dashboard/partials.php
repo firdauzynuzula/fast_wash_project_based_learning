@@ -10,6 +10,7 @@
  */
 function dashboard_format_rupiah_ringkas(float $angka): string
 {
+    $angka = max(0.0, $angka);
     if ($angka >= 1000000) {
         $val = round($angka / 1000000, 1);
         $str = str_replace('.0', '', (string) $val);
