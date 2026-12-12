@@ -17,14 +17,14 @@ $stmt = $pdo->prepare(
     "SELECT p.id_pesanan, p.kode_pesanan, p.total_harga,
             p.status_bayar, p.catatan, p.tanggal_pesan, p.token_nota,
             pl.nama AS nama_pelanggan, pl.no_telepon,
-            k.nama AS nama_karyawan,
+            u.nama AS nama_karyawan,
             (SELECT string_agg(l.nama_layanan, ', ')
                FROM detail_pesanan d JOIN layanan l ON l.id_layanan = d.id_layanan
               WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan,
             (SELECT COALESCE(SUM(d.qty), 0) FROM detail_pesanan d WHERE d.id_pesanan = p.id_pesanan) AS total_qty
        FROM pesanan p
        JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-       LEFT JOIN karyawan k ON k.id_karyawan = p.id_karyawan
+       LEFT JOIN pengguna u ON u.id_pengguna = p.id_pengguna
       WHERE p.id_pesanan IN ($placeholders)
       ORDER BY p.id_pesanan ASC"
 );
