@@ -34,19 +34,15 @@ $avatarClasses = [
 ];
 
 $badgeClasses = [
-    'hadir'     => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    'terlambat' => 'bg-amber-50 text-amber-700 border-amber-200',
-    'izin'      => 'bg-blue-50 text-blue-700 border-blue-200',
-    'sakit'     => 'bg-purple-50 text-purple-700 border-purple-200',
-    'alpha'     => 'bg-red-50 text-red-700 border-red-200',
+    'hadir'       => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'terlambat'   => 'bg-amber-50 text-amber-700 border-amber-200',
+    'tidak_hadir' => 'bg-red-50 text-red-700 border-red-200',
 ];
 
 $dotClasses = [
-    'hadir'     => 'bg-emerald-500',
-    'terlambat' => 'bg-amber-500',
-    'izin'      => 'bg-blue-500',
-    'sakit'     => 'bg-purple-500',
-    'alpha'     => 'bg-red-500',
+    'hadir'       => 'bg-emerald-500',
+    'terlambat'   => 'bg-amber-500',
+    'tidak_hadir' => 'bg-red-500',
 ];
 
 $startPage = max(1, $halamanAktif - 2);
@@ -201,22 +197,10 @@ require_once __DIR__ . '/../includes/header.php';
                             <!-- Rincian Kehadiran -->
                             <td class="px-6 py-4 align-middle">
                                 <?php if ($r['is_non_hadir']): ?>
-                                    <?php if ($r['status'] === 'izin'): ?>
-                                        <div class="text-sm text-slate-600">Status Kehadiran: <span class="font-bold text-slate-900">Izin Tidak Masuk</span></div>
-                                        <div class="mt-1.5">
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">Tercatat pada sistem absensi</span>
-                                        </div>
-                                    <?php elseif ($r['status'] === 'sakit'): ?>
-                                        <div class="text-sm text-slate-600">Status Kehadiran: <span class="font-bold text-slate-900">Izin Sakit</span></div>
-                                        <div class="mt-1.5">
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">Tercatat pada sistem absensi</span>
-                                        </div>
-                                    <?php else: ?>
-                                        <div class="text-sm text-slate-600">Status Kehadiran: <span class="font-bold text-slate-900">Tanpa Keterangan (Alpha)</span></div>
-                                        <div class="mt-1.5">
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">Tidak ada check-in</span>
-                                        </div>
-                                    <?php endif; ?>
+                                    <div class="text-sm text-slate-600">Status Kehadiran: <span class="font-bold text-slate-900">Tidak Hadir</span></div>
+                                    <div class="mt-1.5">
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium">Tidak ada check-in</span>
+                                    </div>
                                 <?php else: ?>
                                     <div class="text-sm text-slate-600 leading-relaxed">
                                         Check-in:
