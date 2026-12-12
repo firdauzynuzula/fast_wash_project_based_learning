@@ -66,6 +66,9 @@ require_once __DIR__ . '/../includes/header.php';
     .pg-table tbody td { height:100px; padding:0 24px; vertical-align:middle; font-size:14px; color:#475569; }
     .pg-table tbody td.pg-left { text-align:left; padding-left:48px; }
     .pg-table tbody tr:hover { background:#FAFCFF; }
+    /* Garis pemisah tipis antar baris */
+    .pg-table tbody td { border-bottom:1px solid #EEF2F7; }
+    .pg-table tbody tr:last-child td { border-bottom:0; }
 
     .pg-svc { display:flex; align-items:center; gap:24px; }
     .pg-svc-ico { flex:0 0 28px; display:flex; }

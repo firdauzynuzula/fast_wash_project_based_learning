@@ -36,40 +36,26 @@ unset($_SESSION['flash_error'], $_SESSION['flash_success']);
     <title>Fast Wash — Buat Kata Sandi Baru</title>
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/style.css'); ?>">
 </head>
-<body class="min-h-screen bg-slate-200 flex items-center justify-center p-4">
+<body class="min-h-screen bg-[#E2E8F0] flex items-center justify-center p-4">
 
-    <div class="w-full max-w-4xl grid md:grid-cols-2 rounded-2xl overflow-hidden shadow-xl bg-white">
+    <div class="w-full max-w-4xl grid md:grid-cols-2 rounded-2xl overflow-hidden shadow-xl bg-white" style="min-height: 660px;">
 
-        <!-- Panel kiri -->
-        <section class="bg-[#d9e8f8] p-10 flex flex-col justify-between">
-            <div>
-                <div class="flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-full bg-[#1668dc] flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="4" y="3" width="16" height="18" rx="2"/>
-                            <circle cx="12" cy="13" r="4"/>
-                            <circle cx="8" cy="6.5" r="0.5" fill="currentColor"/>
-                            <circle cx="11" cy="6.5" r="0.5" fill="currentColor"/>
-                        </svg>
-                    </span>
-                    <span class="text-2xl font-bold text-[#1668dc]">Fast Wash</span>
-                </div>
-                <h1 class="mt-8 text-4xl font-extrabold text-[#16305b]">Kata Sandi Baru</h1>
-                <p class="mt-4 text-[#5b6b82] leading-relaxed">
-                    Buat kata sandi baru yang kuat dan mudah Anda ingat untuk melindungi akun Anda.
-                </p>
+        <!-- Panel kiri (sama dengan halaman login) -->
+        <section class="bg-[#d9e8f8] p-10 flex flex-col">
+            <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full bg-[#1668dc] flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="4" y="3" width="16" height="18" rx="2"/>
+                        <circle cx="12" cy="13" r="4"/>
+                        <circle cx="8" cy="6.5" r="0.5" fill="currentColor"/>
+                        <circle cx="11" cy="6.5" r="0.5" fill="currentColor"/>
+                    </svg>
+                </span>
+                <span class="text-2xl font-bold text-[#1668dc]">Fast Wash</span>
             </div>
-
-            <div class="pt-8">
-                <div class="rounded-xl bg-white/70 backdrop-blur-xs p-4 border border-blue-100 text-xs text-[#16305b] space-y-1">
-                    <div class="font-bold text-[#1668dc] mb-1">Tips Keamanan:</div>
-                    <ul class="list-disc list-inside space-y-0.5 text-gray-600">
-                        <li>Minimal 8 karakter</li>
-                        <li>Gunakan kombinasi huruf dan angka</li>
-                        <li>Jangan gunakan informasi pribadi</li>
-                    </ul>
-                </div>
-            </div>
+            <h1 class="mt-8 text-4xl font-extrabold text-[#16305b]">Handled with care</h1>
+            <p class="mt-4 text-[#5b6b82] leading-relaxed">Mulai dari penjemputan di depan pintu hingga pengiriman dengan pakaian terlipat rapi.</p>
+            <img src="<?php echo $base; ?>assets/img/auth/laundry-illustration.webp" alt="Ilustrasi mesin cuci, keranjang laundry, dan tumpukan handuk" class="mt-auto pt-8 w-full max-w-sm mx-auto">
         </section>
 
         <!-- Panel kanan: form reset password -->
