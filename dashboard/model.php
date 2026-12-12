@@ -38,14 +38,14 @@ function dashboard_ambil_ringkasan(PDO $pdo): array
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row) {
             return [
-                'total_pesanan_hari_ini'    => (int) ($row['total_pesanan_hari_ini'] ?? 0),
-                'total_pesanan_kemarin'     => (int) ($row['total_pesanan_kemarin'] ?? 0),
-                'pendapatan_hari_ini'       => (float) ($row['pendapatan_hari_ini'] ?? 0),
-                'pendapatan_kemarin'        => (float) ($row['pendapatan_kemarin'] ?? 0),
-                'pelanggan_aktif'           => (int) ($row['pelanggan_aktif'] ?? 0),
-                'pelanggan_baru_minggu_ini' => (int) ($row['pelanggan_baru_minggu_ini'] ?? 0),
-                'siap_diambil'              => (int) ($row['siap_diambil'] ?? 0),
-                'siap_diambil_sebelum_17'   => (int) ($row['siap_diambil_sebelum_17'] ?? 0),
+                'total_pesanan_hari_ini'    => max(0, (int) ($row['total_pesanan_hari_ini'] ?? 0)),
+                'total_pesanan_kemarin'     => max(0, (int) ($row['total_pesanan_kemarin'] ?? 0)),
+                'pendapatan_hari_ini'       => max(0.0, (float) ($row['pendapatan_hari_ini'] ?? 0)),
+                'pendapatan_kemarin'        => max(0.0, (float) ($row['pendapatan_kemarin'] ?? 0)),
+                'pelanggan_aktif'           => max(0, (int) ($row['pelanggan_aktif'] ?? 0)),
+                'pelanggan_baru_minggu_ini' => max(0, (int) ($row['pelanggan_baru_minggu_ini'] ?? 0)),
+                'siap_diambil'              => max(0, (int) ($row['siap_diambil'] ?? 0)),
+                'siap_diambil_sebelum_17'   => max(0, (int) ($row['siap_diambil_sebelum_17'] ?? 0)),
             ];
         }
     } catch (PDOException $e) {
@@ -212,9 +212,9 @@ function dashboard_ambil_selesai_belum_lunas(PDO $pdo): int
  * @param int $idKaryawan
  * @return array{jam_masuk: ?string, jam_pulang: ?string, status: string}|null
  */
-function dashboard_ambil_absensi_hari_ini(PDO $pdo, int $idKaryawan): ?array
+function dashboard_ambil_absensi_hari_ini(PDO $pdo, int $idPengguna): ?array
 {
-    if ($idKaryawan <= 0) {
+    if ($idPengguna <= 0) {
         return null;
     }
 
@@ -222,11 +222,11 @@ function dashboard_ambil_absensi_hari_ini(PDO $pdo, int $idKaryawan): ?array
         $stmt = $pdo->prepare("
             SELECT jam_masuk, jam_pulang, status
               FROM absensi
-             WHERE id_karyawan = :id_karyawan
+             WHERE id_pengguna = :id_pengguna
                AND tanggal = CURRENT_DATE
              LIMIT 1
         ");
-        $stmt->bindValue(':id_karyawan', $idKaryawan, PDO::PARAM_INT);
+        $stmt->bindValue(':id_pengguna', $idPengguna, PDO::PARAM_INT);
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row) {
