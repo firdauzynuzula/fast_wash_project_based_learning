@@ -132,11 +132,9 @@ function absensi_guard_pemilik(string $base): void
 function absensi_rekap_label_status(): array
 {
     return [
-        'hadir'     => ['Hadir',     '#E8F7EF', '#0E7A47'],
-        'terlambat' => ['Terlambat', '#FEF3DC', '#B45309'],
-        'izin'      => ['Izin',      '#DCEBFF', '#0A5CC7'],
-        'sakit'     => ['Sakit',     '#F3E8FF', '#7E22CE'],
-        'alpha'     => ['Alpha',     '#FEE2E2', '#B91C1C'],
+        'hadir'       => ['Hadir',       '#E8F7EF', '#0E7A47'],
+        'terlambat'   => ['Terlambat',   '#FEF3DC', '#B45309'],
+        'tidak_hadir' => ['Tidak Hadir', '#FEE2E2', '#B91C1C'],
     ];
 }
 
@@ -186,7 +184,7 @@ function absensi_rekap_format_baris(array $row, string $hariIni): array
     $nama        = (string) ($row['nama_karyawan'] ?? '-');
     $tanggalRaw  = (string) ($row['tanggal'] ?? '');
     $status      = strtolower((string) ($row['status'] ?? ''));
-    $isNonHadir  = in_array($status, ['izin', 'sakit', 'alpha'], true);
+    $isNonHadir  = ($status === 'tidak_hadir');
     $jamMasukRaw = $row['jam_masuk'] ?? null;
     $jamPulangRaw = $row['jam_pulang'] ?? null;
 
