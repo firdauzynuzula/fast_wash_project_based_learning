@@ -96,37 +96,74 @@ foreach ($daftarPesanan as $k => $ps) {
 $pesananSiap = $maxJam <= 0 ? '' : ($maxJam < 24 ? "dalam {$maxJam} jam" : 'dalam ' . (int) ceil($maxJam / 24) . ' hari');
 $rpEn = fn($n) => number_format((float) $n, 0, '.', ',');
 
-// Ringkasan gabungan untuk kolom kanan
-$semuaLunas  = true;
-$totalBerat  = 0.0;
-$totalHarga  = 0.0;
-$namaLayanan = [];
-foreach ($daftarPesanan as $ps) {
-    if ($ps['status_bayar'] !== 'lunas') {
+// Ringkasan gabungan untuk kolom kanan & nominal terbayar per sub-pesanan
+$batchIds = array_map(fn($r) => (int) $r['id_pesanan'], $daftarPesanan);
+$placeholdersBatch = implode(',', array_fill(0, count($batchIds), '?'));
+
+$stmtBayarPerItem = $pdo->prepare(
+    "SELECT id_pesanan, COALESCE(SUM(jumlah_bayar), 0) AS terbayar
+       FROM riwayat_transaksi
+      WHERE id_pesanan IN ($placeholdersBatch) AND status_transaksi = 'lunas'
+      GROUP BY id_pesanan"
+);
+$stmtBayarPerItem->execute($batchIds);
+$terbayarMap = [];
+foreach ($stmtBayarPerItem->fetchAll() as $tbRow) {
+    $terbayarMap[(int) $tbRow['id_pesanan']] = (float) $tbRow['terbayar'];
+}
+
+$semuaLunas    = true;
+$jumlahLunas   = 0;
+$totalBerat    = 0.0;
+$totalHarga    = 0.0;
+$totalTerbayar = 0.0;
+$namaLayanan   = [];
+foreach ($daftarPesanan as $k => $ps) {
+    $idPsItem = (int) $ps['id_pesanan'];
+    $sbItem   = strtolower((string) $ps['status_bayar']);
+    $hargaPs  = (float) $ps['total_harga'];
+    $bayarPs  = $terbayarMap[$idPsItem] ?? 0.0;
+    if ($sbItem === 'lunas') {
+        $jumlahLunas++;
+        if ($bayarPs <= 0) {
+            $bayarPs = $hargaPs;
+        }
+    } else {
         $semuaLunas = false;
     }
-    $totalBerat += (float) $ps['total_qty'];
-    $totalHarga += (float) $ps['total_harga'];
+    $daftarPesanan[$k]['terbayar']     = $bayarPs;
+    $daftarPesanan[$k]['sisa_tagihan'] = max(0.0, round($hargaPs - $bayarPs, 2));
+
+    $totalBerat    += (float) $ps['total_qty'];
+    $totalHarga    += $hargaPs;
+    $totalTerbayar += min($hargaPs, $bayarPs);
     foreach (explode(', ', (string) $ps['nama_layanan']) as $nm) {
         if ($nm !== '' && !in_array($nm, $namaLayanan, true)) {
             $namaLayanan[] = $nm;
         }
     }
 }
+$sisaTagihanTotal = max(0.0, round($totalHarga - $totalTerbayar, 2));
+$sebagianLunas    = !$semuaLunas && ($jumlahLunas > 0 || $totalTerbayar > 0);
+$statusBayarLabel = $semuaLunas ? 'Lunas' : ($sebagianLunas ? 'Bayar Sebagian' : 'Belum Lunas');
 
-// Metode pembayaran (dari transaksi valid pertama)
+// Metode pembayaran (dari transaksi valid di seluruh batch pesanan)
 $stmtTrx = $pdo->prepare(
-    "SELECT * FROM riwayat_transaksi
-      WHERE id_pesanan = :id AND status_transaksi = 'lunas'
-      ORDER BY tanggal_bayar DESC LIMIT 1"
+    "SELECT DISTINCT jenis_pembayaran
+       FROM riwayat_transaksi
+      WHERE id_pesanan IN ($placeholdersBatch) AND status_transaksi = 'lunas'"
 );
-$stmtTrx->execute(['id' => $pesananPertama['id_pesanan']]);
-$trxBayar = $stmtTrx->fetch();
+$stmtTrx->execute($batchIds);
+$metodeRows = $stmtTrx->fetchAll(PDO::FETCH_COLUMN);
 
 $labelMetode = ['tunai' => 'Tunai', 'qris' => 'QRIS', 'transfer' => 'Transfer'];
-$metodeKey   = $trxBayar ? strtolower($trxBayar['jenis_pembayaran']) : '';
-$metodeText  = $labelMetode[$metodeKey] ?? '';
-$teksBayar   = $semuaLunas ? (($metodeText !== '' ? $metodeText . ' – ' : '') . 'Lunas') : 'Belum Lunas';
+$metodeLabels = [];
+foreach ($metodeRows as $mKey) {
+    $mk = strtolower((string) $mKey);
+    $metodeLabels[] = $labelMetode[$mk] ?? strtoupper($mk);
+}
+$metodeText = implode(', ', array_unique($metodeLabels));
+$teksBayar  = $semuaLunas ? (($metodeText !== '' ? $metodeText . ' – ' : '') . 'Lunas') : $statusBayarLabel;
 
 // Alur status
 $urutan  = ['diterima' => 1, 'diproses' => 2, 'selesai' => 3, 'diambil' => 4];
@@ -203,6 +240,8 @@ require_once __DIR__ . '/../includes/header.php';
     .dt-pill { display: inline-block; padding: 4px 14px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
     .dt-pill.pending { background: #FEF3C7; color: #D97706; }
     .dt-pill.selesai { background: #D1FAE5; color: #047857; }
+    .dt-pill.bayar-ok { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .dt-pill.bayar-no { background: #FFFBEB; color: #D97706; border: 1px solid #FDE68A; }
     .dt-nama { font-size: 20px; font-weight: 600; color: #111827; line-height: 1.3; margin: 10px 0 0; }
     .dt-meta { font-size: 12px; color: #9CA3AF; margin: 4px 0 0; }
     .dt-inner { margin-top: 18px; border: 1px solid #EEF2F7; border-radius: 18px; padding: 22px 24px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.03); }
@@ -216,7 +255,16 @@ require_once __DIR__ . '/../includes/header.php';
     .dt-node-label { margin-top: 8px; font-size: 12px; font-weight: 400; }
     .dt-btn { display: block; width: 100%; padding: 12px 20px; border-radius: 12px; border: none; background: #0085FF; color: #fff; font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; font-family: inherit; }
     .dt-btn:hover { background: #0070d8; }
+    .dt-btn:disabled { background: #CBD5E1; color: #64748B; cursor: not-allowed; }
+    .dt-btn-pay { display: block; width: 100%; padding: 11px 20px; border-radius: 12px; border: 1.5px solid #F59E0B; background: #FFFBEB; color: #B45309; font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; font-family: inherit; }
+    .dt-btn-pay:hover { background: #FEF3C7; }
+    .dt-actions { display: flex; flex-direction: column; gap: 10px; }
+    .dt-lock-note { font-size: 11.5px; color: #B45309; text-align: center; margin: 2px 0 0; }
     .dt-done { display: flex; align-items: center; justify-content: center; gap: 8px; color: #15803D; font-size: 13px; font-weight: 600; padding: 12px 0 0; }
+    .dt-opsi-metode { position: relative; display: flex; align-items: center; justify-content: center; height: 52px; border: 2px solid #E5E7EB; border-radius: 16px; background: #FFFFFF; cursor: pointer; transition: border-color .15s; font-size: 14px; font-weight: 500; color: #334155; }
+    .dt-opsi-metode:hover { border-color: #CBD5E1; }
+    .dt-opsi-metode:has(input:checked) { border-color: #0085FF; color: #0085FF; background: #F0F7FF; }
+    .dt-opsi-metode input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
     .dt-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .dt-add { display: flex; align-items: center; justify-content: center; height: 46px; box-sizing: border-box; border: 1.5px solid #0085FF; border-radius: 14px; background: #fff; color: #0085FF; font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -279,19 +327,29 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="dt-left">
         <?php foreach ($daftarPesanan as $ps): ?>
             <?php
-            $st       = strtolower($ps['status']);
-            $stepNow  = $urutan[$st] ?? 1;
-            $nextSt   = $nextMap[$st] ?? null;
-            $idPs     = (int) $ps['id_pesanan'];
+            $st         = strtolower($ps['status']);
+            $sb         = strtolower((string) $ps['status_bayar']);
+            $psIsLunas  = ($sb === 'lunas');
+            $stepNow    = $urutan[$st] ?? 1;
+            $nextSt     = $nextMap[$st] ?? null;
+            $idPs       = (int) $ps['id_pesanan'];
+            $sisaPs     = (float) ($ps['sisa_tagihan'] ?? $ps['total_harga']);
+            $hargaPs    = (float) $ps['total_harga'];
+            $lockedTake = ($nextSt === 'diambil' && !$psIsLunas);
             ?>
             <div class="dt-card">
                 <div class="dt-top">
                     <div>
-                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px;">
                             <?php if ($st === 'diambil'): ?>
                                 <span class="dt-pill selesai">Pesanan Selesai</span>
                             <?php else: ?>
                                 <span class="dt-pill pending">Pending</span>
+                            <?php endif; ?>
+                            <?php if ($psIsLunas): ?>
+                                <span class="dt-pill bayar-ok">Lunas · Rp <?php echo $rpEn($hargaPs); ?></span>
+                            <?php else: ?>
+                                <span class="dt-pill bayar-no">Belum Lunas · Rp <?php echo $rpEn($sisaPs); ?></span>
                             <?php endif; ?>
                             <?php if (count($daftarPesanan) > 1 || strpos($ps['kode_pesanan'], '-') !== false): ?>
                                 <span style="background: #EBF5FF; color: #0085FF; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 9999px; border: 1px solid #BFDBFE;">
@@ -331,17 +389,33 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endforeach; ?>
                     </div>
 
-                    <?php if ($nextSt): ?>
-                        <form id="formUbah<?php echo $idPs; ?>" action="<?php echo $base; ?>pesanan/proses_edit" method="post">
-                            <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
-                            <input type="hidden" name="id_pesanan" value="<?php echo $idPs; ?>">
-                            <input type="hidden" name="status_tujuan" value="<?php echo e($nextSt); ?>">
-                            <button type="button" class="dt-btn"
-                                    onclick="bukaModalKonfirmasi('formUbah<?php echo $idPs; ?>', '<?php echo e(ucfirst($st)); ?>', '<?php echo e(ucfirst($nextSt)); ?>')">
-                                Ubah Ke <?php echo ucfirst($nextSt); ?>
+                    <div class="dt-actions">
+                        <?php if (!$psIsLunas): ?>
+                            <button type="button" class="dt-btn-pay"
+                                    onclick="bukaModalBayarDetail(<?php echo $idPs; ?>, '<?php echo e($ps['kode_pesanan']); ?>', '<?php echo e($ps['nama_layanan'] ?: 'Laundry'); ?>', <?php echo $sisaPs; ?>)">
+                                Bayar Sub-Pesanan (Rp <?php echo $rpEn($sisaPs); ?>)
                             </button>
-                        </form>
-                    <?php endif; ?>
+                        <?php endif; ?>
+
+                        <?php if ($nextSt): ?>
+                            <?php if ($lockedTake): ?>
+                                <button type="button" class="dt-btn" disabled>
+                                    Ubah Ke Diambil (Lunasi Dulu)
+                                </button>
+                                <p class="dt-lock-note">Sub-pesanan ini harus berstatus Lunas sebelum dapat diserahkan kepada pelanggan.</p>
+                            <?php else: ?>
+                                <form id="formUbah<?php echo $idPs; ?>" action="<?php echo $base; ?>pesanan/proses_edit" method="post">
+                                    <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
+                                    <input type="hidden" name="id_pesanan" value="<?php echo $idPs; ?>">
+                                    <input type="hidden" name="status_tujuan" value="<?php echo e($nextSt); ?>">
+                                    <button type="button" class="dt-btn"
+                                            onclick="bukaModalKonfirmasi('formUbah<?php echo $idPs; ?>', '<?php echo e(ucfirst($st)); ?>', '<?php echo e(ucfirst($nextSt)); ?>')">
+                                        Ubah Ke <?php echo ucfirst($nextSt); ?>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -378,7 +452,14 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
             <hr class="dt-sep">
             <div class="dt-row"><span class="k">Pembayaran</span><span class="v"><?php echo e($metodeText ?: '-'); ?></span></div>
-            <div class="dt-row"><span class="k">Status Pembayaran</span><span class="v"><?php echo $semuaLunas ? 'Lunas' : 'Belum Lunas'; ?></span></div>
+            <div class="dt-row">
+                <span class="k">Status Pembayaran</span>
+                <span class="v" style="font-weight: 700; color: <?php echo $semuaLunas ? '#047857' : ($sebagianLunas ? '#0369A1' : '#D97706'); ?>;"><?php echo e($statusBayarLabel); ?></span>
+            </div>
+            <?php if ($sebagianLunas): ?>
+                <div class="dt-row"><span class="k">Sudah Dibayar</span><span class="v" style="color: #047857; font-weight: 600;">Rp <?php echo $rpEn($totalTerbayar); ?></span></div>
+                <div class="dt-row"><span class="k">Sisa Tagihan</span><span class="v" style="color: #D97706; font-weight: 600;">Rp <?php echo $rpEn($sisaTagihanTotal); ?></span></div>
+            <?php endif; ?>
             <div class="dt-row"><span class="k">Pesanan Siap</span><span class="v"><?php echo e($pesananSiap); ?></span></div>
 
             <div class="dt-total">
@@ -412,6 +493,58 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<!-- Popup pembayaran per sub-pesanan -->
+<div id="modalBayarDetail" onclick="if (event.target === this) tutupModalBayarDetail()"
+     style="display: none; position: fixed; inset: 0; z-index: 50; background-color: rgba(15,23,42,0.4); align-items: center; justify-content: center; padding: 16px;">
+    <div style="background-color: #FFFFFF; border-radius: 24px; width: 100%; max-width: 460px; padding: 26px; box-shadow: 0 20px 50px rgba(15,23,42,0.22);">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+            <h3 style="font-size: 18px; font-weight: 700; color: #1E293B; margin: 0;">Konfirmasi Pembayaran</h3>
+            <button type="button" onclick="tutupModalBayarDetail()" aria-label="Tutup"
+                    style="color: #94A3B8; background: none; border: 0; cursor: pointer; padding: 4px; display: flex;">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form action="<?php echo $base; ?>pesanan/bayar" method="post">
+            <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
+            <input type="hidden" name="id_pesanan" id="bayarDetailId" value="">
+            <input type="hidden" name="redirect" value="pesanan/detail?id=<?php echo (int) $anchor['id_pesanan']; ?>">
+
+            <div style="background: #F0F6FE; border-radius: 16px; padding: 16px 18px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #64748B;">Kode Sub-Pesanan</span>
+                    <span id="bayarDetailKode" style="font-weight: 700; color: #0A7DE0;">-</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #64748B;">Layanan</span>
+                    <span id="bayarDetailLayanan" style="color: #0F172A; font-weight: 500;">-</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="color: #64748B;">Tagihan Sub-Pesanan</span>
+                    <span id="bayarDetailTotal" style="font-weight: 700; font-size: 17px; color: #0A7DE0;">Rp 0</span>
+                </div>
+            </div>
+
+            <p style="font-size: 13.5px; font-weight: 700; color: #334155; margin: 0 0 10px;">Metode Pembayaran</p>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 22px;">
+                <?php foreach (['tunai' => 'Tunai', 'qris' => 'QRIS', 'transfer' => 'Transfer'] as $v => $l): ?>
+                    <label class="dt-opsi-metode">
+                        <input type="radio" name="metode" value="<?php echo $v; ?>" required>
+                        <span><?php echo $l; ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
+                <button type="button" onclick="tutupModalBayarDetail()"
+                        style="padding: 11px 18px; font-size: 14px; color: #475569; background: none; border: 0; cursor: pointer; border-radius: 12px;">Batal</button>
+                <button type="submit"
+                        style="padding: 12px 24px; font-size: 14px; font-weight: 600; color: #FFFFFF; background: #0085FF; border: 0; cursor: pointer; border-radius: 12px;">Konfirmasi Lunas</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     let formAktif = null;
     function bukaModalKonfirmasi(idForm, dari, ke) {
@@ -427,7 +560,23 @@ require_once __DIR__ . '/../includes/header.php';
     function kirimUbahStatus() {
         if (formAktif) document.getElementById(formAktif).submit();
     }
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tutupModalKonfirmasi(); });
+    function bukaModalBayarDetail(id, kode, layanan, total) {
+        document.getElementById('bayarDetailId').value = id;
+        document.getElementById('bayarDetailKode').textContent = kode;
+        document.getElementById('bayarDetailLayanan').textContent = layanan;
+        document.getElementById('bayarDetailTotal').textContent = 'Rp ' + Number(total).toLocaleString('id-ID');
+        document.querySelectorAll('#modalBayarDetail input[name="metode"]').forEach(r => r.checked = false);
+        document.getElementById('modalBayarDetail').style.display = 'flex';
+    }
+    function tutupModalBayarDetail() {
+        document.getElementById('modalBayarDetail').style.display = 'none';
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            tutupModalKonfirmasi();
+            tutupModalBayarDetail();
+        }
+    });
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
