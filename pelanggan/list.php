@@ -19,7 +19,7 @@ $pelanggan = [];
 $dbError = '';
 
 try {
-    $sql = "SELECT id_pelanggan, nama, no_telepon, alamat, tanggal_daftar
+    $sql = "SELECT id_pelanggan, nama, no_telepon, tanggal_daftar
             FROM pelanggan
             ORDER BY id_pelanggan DESC";
 
