@@ -19,9 +19,9 @@ if ($currentRoute === '' && !empty($_SERVER['REQUEST_URI'])) {
 }
 $userRole = $_SESSION['role'] ?? ($userRole ?? 'karyawan');
 $isPemilik = ($userRole === 'pemilik' || $userRole === 'admin');
-$userName = $isPemilik ? 'Akun Pemilik' : ($_SESSION['nama'] ?? 'Karyawan');
-$userEmail = $isPemilik ? 'fastwash@gmail.com' : ($_SESSION['email'] ?? 'fastwash@gmail.com');
-$userInitial = $isPemilik ? 'F' : strtoupper(substr(trim($userName), 0, 1) ?: 'K');
+$userName = $_SESSION['nama'] ?? ($isPemilik ? 'Akun Pemilik' : 'Karyawan');
+$userEmail = $_SESSION['email'] ?? 'fastwash@gmail.com';
+$userInitial = strtoupper(substr(trim($userName), 0, 1) ?: ($isPemilik ? 'P' : 'K'));
 
 // Helper penentu menu aktif
 $isMenu = function (array $prefixes) use ($currentRoute) {
