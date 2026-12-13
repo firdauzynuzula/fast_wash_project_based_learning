@@ -68,13 +68,17 @@ if (!function_exists('absensi_url_halaman')) {
     }
 }
 
-// Pemetaan kelas badge Flowbite berdasarkan status presensi
+// Pemetaan label & kelas badge Flowbite berdasarkan status presensi
+$statusLabels = [
+    'hadir'       => 'Hadir',
+    'terlambat'   => 'Terlambat',
+    'tidak_hadir' => 'Tidak Hadir',
+];
+
 $badgeClasses = [
-    'Hadir'     => 'bg-green-50 text-green-700 border-green-200',
-    'Terlambat' => 'bg-amber-50 text-amber-700 border-amber-200',
-    'Izin'      => 'bg-blue-50 text-blue-700 border-blue-200',
-    'Sakit'     => 'bg-purple-50 text-purple-700 border-purple-200',
-    'Alpha'     => 'bg-red-50 text-red-700 border-red-200',
+    'hadir'       => 'bg-green-50 text-green-700 border-green-200',
+    'terlambat'   => 'bg-amber-50 text-amber-700 border-amber-200',
+    'tidak_hadir' => 'bg-red-50 text-red-700 border-red-200',
 ];
 
 require_once __DIR__ . '/../includes/header.php';
@@ -228,7 +232,7 @@ require_once __DIR__ . '/../includes/header.php';
                     type="button"
                     class="w-full bg-gray-50 border border-gray-300 text-gray-800 hover:bg-gray-100 hover:text-gray-900 focus:ring-4 focus:ring-blue-100 font-medium rounded-xl text-sm px-4 py-2.5 text-center inline-flex items-center justify-between transition-colors cursor-pointer">
                 <span class="truncate">
-                    <?php echo !empty($status) ? e(ucfirst(strtolower($status))) : 'Semua Status'; ?>
+                    <?php echo !empty($status) ? e($statusLabels[strtolower($status)] ?? ucfirst(str_replace('_', ' ', strtolower($status)))) : 'Semua Status'; ?>
                 </span>
                 <svg class="w-2.5 h-2.5 ms-2 text-gray-500 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
                     <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/>
@@ -249,13 +253,13 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         </button>
                     </li>
-                    <?php foreach (['Hadir', 'Terlambat', 'Izin'] as $s): ?>
+                    <?php foreach ($statusLabels as $statusVal => $statusLabel): ?>
                         <li>
                             <button type="button"
-                                    onclick="absensiPilihStatus('<?php echo $s; ?>')"
-                                    class="w-full text-left px-4 py-2 hover:bg-gray-50 hover:text-[#0085ff] flex items-center justify-between transition-colors cursor-pointer <?php echo strcasecmp($status, $s) === 0 ? 'text-[#0085ff] bg-blue-50/50 font-semibold' : ''; ?>">
-                                <span><?php echo $s; ?></span>
-                                <?php if (strcasecmp($status, $s) === 0): ?>
+                                    onclick="absensiPilihStatus('<?php echo e($statusVal); ?>')"
+                                    class="w-full text-left px-4 py-2 hover:bg-gray-50 hover:text-[#0085ff] flex items-center justify-between transition-colors cursor-pointer <?php echo strcasecmp($status, $statusVal) === 0 ? 'text-[#0085ff] bg-blue-50/50 font-semibold' : ''; ?>">
+                                <span><?php echo e($statusLabel); ?></span>
+                                <?php if (strcasecmp($status, $statusVal) === 0): ?>
                                     <svg class="w-4 h-4 text-[#0085ff]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                 <?php endif; ?>
                             </button>
@@ -287,7 +291,8 @@ require_once __DIR__ . '/../includes/header.php';
                 </tr>
             <?php else: ?>
                 <?php foreach ($riwayat as $r):
-                    $label = ucfirst(strtolower((string) ($r['status'] ?? '')));
+                    $statusKey = strtolower((string) ($r['status'] ?? ''));
+                    $label     = $statusLabels[$statusKey] ?? ucfirst(str_replace('_', ' ', $statusKey));
                 ?>
                     <tr class="bg-white hover:bg-gray-50 transition-colors">
                         <td class="px-6 py-4 text-center font-medium text-gray-900 whitespace-nowrap">
@@ -303,7 +308,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php echo e(absensi_durasi($r['jam_masuk'] ?? null, $r['jam_pulang'] ?? null)); ?>
                         </td>
                         <td class="px-6 py-4 text-center">
-                            <span class="<?php echo $badgeClasses[$label] ?? 'bg-gray-50 text-gray-700 border-gray-200'; ?> text-xs font-medium px-3 py-1 rounded-full border inline-flex items-center gap-1">
+                            <span class="<?php echo $badgeClasses[$statusKey] ?? 'bg-gray-50 text-gray-700 border-gray-200'; ?> text-xs font-medium px-3 py-1 rounded-full border inline-flex items-center gap-1">
                                 <?php echo e($label); ?>
                             </span>
                         </td>
