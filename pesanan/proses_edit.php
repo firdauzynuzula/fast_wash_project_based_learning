@@ -61,29 +61,28 @@ $nextMap = [
 ];
 
 // Petugas yang mengubah status
-$idKaryawan = (int) ($_SESSION['id_karyawan'] ?? $_SESSION['user_id'] ?? 1);
-$cekKaryawan = $pdo->prepare("SELECT id_karyawan FROM karyawan WHERE id_karyawan = :id");
-$cekKaryawan->execute(['id' => $idKaryawan]);
-if (!$cekKaryawan->fetch()) {
-    $idKaryawan = (int) $pdo->query("SELECT id_karyawan FROM karyawan LIMIT 1")->fetchColumn() ?: 1;
+$idPengguna = ambil_id_pengguna_sesi($pdo);
+if (!$idPengguna) {
+    $idPengguna = (int) $pdo->query("SELECT id_pengguna FROM pengguna ORDER BY id_pengguna ASC LIMIT 1")->fetchColumn() ?: 1;
 }
 
 try {
     $pdo->beginTransaction();
 
     // Kunci baris supaya dua klik bersamaan tidak melompati tahap
-    $stmt = $pdo->prepare("SELECT status FROM pesanan WHERE id_pesanan = :id FOR UPDATE");
+    $stmt = $pdo->prepare("SELECT status, status_bayar FROM pesanan WHERE id_pesanan = :id FOR UPDATE");
     $stmt->execute(['id' => $idPesanan]);
-    $statusSekarang = $stmt->fetchColumn();
+    $lockedRow = $stmt->fetch();
 
-    if ($statusSekarang === false) {
+    if (!$lockedRow) {
         $pdo->rollBack();
         $_SESSION['flash_error'] = 'Pesanan tidak ditemukan.';
         header('Location: ' . $base . 'pesanan');
         exit;
     }
 
-    $statusSekarang = strtolower($statusSekarang);
+    $statusSekarang = strtolower((string) $lockedRow['status']);
+    $statusBayarNow = strtolower((string) $lockedRow['status_bayar']);
     $statusBerikut  = $nextMap[$statusSekarang] ?? null;
 
     if ($statusBerikut === null || $statusTujuan !== $statusBerikut) {
@@ -91,16 +90,21 @@ try {
         kembaliDetail($idPesanan, 'flash_error', 'Perubahan status tidak valid atau pesanan sudah berubah. Silakan muat ulang halaman.');
     }
 
+    if ($statusBerikut === 'diambil' && $statusBayarNow !== 'lunas') {
+        $pdo->rollBack();
+        kembaliDetail($idPesanan, 'flash_error', "Pesanan {$pesanan['kode_pesanan']} belum lunas. Lunasi pembayaran sub-pesanan ini terlebih dahulu sebelum diambil.");
+    }
+
     $upd = $pdo->prepare("UPDATE pesanan SET status = :status WHERE id_pesanan = :id");
     $upd->execute(['status' => $statusBerikut, 'id' => $idPesanan]);
 
     $riwayat = $pdo->prepare("
-        INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
-        VALUES (:id_pesanan, :id_karyawan, :status, NOW())
+        INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
+        VALUES (:id_pesanan, :id_pengguna, :status, NOW())
     ");
     $riwayat->execute([
         'id_pesanan'  => $idPesanan,
-        'id_karyawan' => $idKaryawan,
+        'id_pengguna' => $idPengguna,
         'status'      => $statusBerikut,
     ]);
 
