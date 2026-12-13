@@ -8,14 +8,12 @@
 CREATE TABLE IF NOT EXISTS pesanan (
     id_pesanan          SERIAL PRIMARY KEY,
     id_pelanggan        INTEGER       NOT NULL REFERENCES pelanggan (id_pelanggan),
-    id_karyawan         INTEGER       NOT NULL REFERENCES karyawan (id_karyawan),
+    id_pengguna         INTEGER       NOT NULL REFERENCES pengguna (id_pengguna),
     kode_pesanan        VARCHAR(30)   NOT NULL UNIQUE,
     tanggal_pesan       TIMESTAMP     NOT NULL DEFAULT NOW(),
     estimasi_selesai    TIMESTAMP,
     waktu_selesai       TIMESTAMP,
     status              VARCHAR(30)   NOT NULL DEFAULT 'diterima',
-    subtotal_layanan    NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (subtotal_layanan >= 0),
-    biaya_tambahan      NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (biaya_tambahan >= 0),
     total_harga         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (total_harga >= 0),
     status_bayar        VARCHAR(20)   NOT NULL DEFAULT 'belum_lunas',
     catatan             VARCHAR(255),
@@ -27,8 +25,7 @@ CREATE TABLE IF NOT EXISTS pesanan (
 );
 
 COMMENT ON TABLE pesanan IS 'Pencatatan pesanan laundry utama, status progres, dan status pembayaran';
-COMMENT ON COLUMN pesanan.status IS '6 tahap progres cucian utama: diterima, dicuci, dikeringkan, disetrika, selesai, diambil (ditambah pending untuk pesanan dibuat)';
-COMMENT ON COLUMN pesanan.biaya_tambahan IS 'Biaya ekstra seperti Layanan Cepat / Antar Jemput';
+COMMENT ON COLUMN pesanan.status IS '4 tahap progres cucian: diterima, diproses, selesai, diambil';
 
 -- 2. TABEL DETAIL PESANAN
 CREATE TABLE IF NOT EXISTS detail_pesanan (
@@ -47,7 +44,7 @@ COMMENT ON TABLE detail_pesanan IS 'Rincian item layanan dalam satu pesanan (men
 CREATE TABLE IF NOT EXISTS riwayat_status_pesanan (
     id_riwayat_status_pesanan SERIAL PRIMARY KEY,
     id_pesanan          INTEGER     NOT NULL REFERENCES pesanan (id_pesanan) ON DELETE CASCADE,
-    id_karyawan         INTEGER     NOT NULL REFERENCES karyawan (id_karyawan),
+    id_pengguna         INTEGER     NOT NULL REFERENCES pengguna (id_pengguna),
     status              VARCHAR(30) NOT NULL,
     waktu               TIMESTAMP   NOT NULL DEFAULT NOW(),
     CONSTRAINT chk_riwayat_status
@@ -59,7 +56,7 @@ COMMENT ON TABLE riwayat_status_pesanan IS 'Log perubahan tahapan pengerjaan cuc
 -- 4. TABEL RIWAYAT TRANSAKSI (APPEND-ONLY)
 CREATE TABLE IF NOT EXISTS riwayat_transaksi (
     id_transaksi        SERIAL PRIMARY KEY,
-    id_karyawan         INTEGER       REFERENCES karyawan (id_karyawan),
+    id_pengguna         INTEGER       REFERENCES pengguna (id_pengguna),
     id_pesanan          INTEGER       NOT NULL REFERENCES pesanan (id_pesanan),
     tanggal_bayar       TIMESTAMP     NOT NULL DEFAULT NOW(),
     jumlah_bayar        NUMERIC(12,2) NOT NULL CHECK (jumlah_bayar > 0),
