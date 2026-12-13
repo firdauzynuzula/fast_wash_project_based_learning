@@ -34,26 +34,34 @@ function dashboard_controller_index(PDO $pdo): void
         // --- DATA DASBOR PEMILIK ---
         $ringkasan = dashboard_ambil_ringkasan($pdo);
 
-        // Metrik 4 Kartu KPI
-        $totalPesananHariIni = (int) $ringkasan['total_pesanan_hari_ini'];
+        // Metrik 4 Kartu KPI (validasi non-negatif, tanpa persentase, 0 jika tidak ada pesanan)
+        $totalPesananHariIni = max(0, (int) $ringkasan['total_pesanan_hari_ini']);
+        $totalPesananKemarin = max(0, (int) $ringkasan['total_pesanan_kemarin']);
         if ($totalPesananHariIni === 0) {
             $perubahanPesanan = [
-                'label' => 'Belum ada pesanan hari ini',
+                'label' => '0 pesanan hari ini',
                 'class' => 'text-slate-400',
                 'naik'  => null,
             ];
+        } elseif ($totalPesananKemarin > 0 && $totalPesananHariIni > $totalPesananKemarin) {
+            $selisihPesanan = max(0, $totalPesananHariIni - $totalPesananKemarin);
+            $perubahanPesanan = [
+                'label' => '+' . $selisihPesanan . ' dari kemarin',
+                'class' => 'text-emerald-500',
+                'naik'  => true,
+            ];
+        } elseif ($totalPesananKemarin > 0) {
+            $perubahanPesanan = [
+                'label' => 'Kemarin ' . $totalPesananKemarin . ' pesanan',
+                'class' => 'text-slate-500',
+                'naik'  => null,
+            ];
         } else {
-            $perubahanPesanan = dashboard_hitung_persen_perubahan(
-                (float) $totalPesananHariIni,
-                (float) $ringkasan['total_pesanan_kemarin']
-            );
-            if (($perubahanPesanan['naik'] ?? null) === false) {
-                $perubahanPesanan = [
-                    'label' => '+' . $totalPesananHariIni . ' pesanan hari ini',
-                    'class' => 'text-emerald-500',
-                    'naik'  => true,
-                ];
-            }
+            $perubahanPesanan = [
+                'label' => '+' . $totalPesananHariIni . ' pesanan baru hari ini',
+                'class' => 'text-emerald-500',
+                'naik'  => true,
+            ];
         }
 
         $kpiPesanan = [
@@ -61,25 +69,33 @@ function dashboard_controller_index(PDO $pdo): void
             'perubahan' => $perubahanPesanan,
         ];
 
-        $pendapatanHariIni = (float) $ringkasan['pendapatan_hari_ini'];
+        $pendapatanHariIni = max(0.0, (float) $ringkasan['pendapatan_hari_ini']);
+        $pendapatanKemarin = max(0.0, (float) $ringkasan['pendapatan_kemarin']);
         if ($pendapatanHariIni <= 0) {
             $perubahanPendapatan = [
-                'label' => 'Tidak ada pesanan hari ini',
+                'label' => 'Rp 0 hari ini',
                 'class' => 'text-slate-400',
                 'naik'  => null,
             ];
+        } elseif ($pendapatanKemarin > 0 && $pendapatanHariIni > $pendapatanKemarin) {
+            $selisihPendapatan = max(0.0, $pendapatanHariIni - $pendapatanKemarin);
+            $perubahanPendapatan = [
+                'label' => '+' . dashboard_format_rupiah_ringkas($selisihPendapatan) . ' dari kemarin',
+                'class' => 'text-emerald-500',
+                'naik'  => true,
+            ];
+        } elseif ($pendapatanKemarin > 0) {
+            $perubahanPendapatan = [
+                'label' => 'Kemarin ' . dashboard_format_rupiah_ringkas($pendapatanKemarin),
+                'class' => 'text-slate-500',
+                'naik'  => null,
+            ];
         } else {
-            $perubahanPendapatan = dashboard_hitung_persen_perubahan(
-                $pendapatanHariIni,
-                (float) $ringkasan['pendapatan_kemarin']
-            );
-            if (($perubahanPendapatan['naik'] ?? null) === false) {
-                $perubahanPendapatan = [
-                    'label' => '+' . dashboard_format_rupiah_ringkas($pendapatanHariIni) . ' hari ini',
-                    'class' => 'text-emerald-500',
-                    'naik'  => true,
-                ];
-            }
+            $perubahanPendapatan = [
+                'label' => 'Pembayaran lunas hari ini',
+                'class' => 'text-emerald-500',
+                'naik'  => true,
+            ];
         }
 
         $kpiPendapatan = [
@@ -87,14 +103,17 @@ function dashboard_controller_index(PDO $pdo): void
             'perubahan' => $perubahanPendapatan,
         ];
 
+        $pelangganAktif = max(0, (int) $ringkasan['pelanggan_aktif']);
+        $pelangganBaru  = max(0, (int) $ringkasan['pelanggan_baru_minggu_ini']);
         $kpiPelanggan = [
-            'aktif' => $ringkasan['pelanggan_aktif'],
-            'baru'  => '+' . $ringkasan['pelanggan_baru_minggu_ini'] . ' baru di minggu ini',
+            'aktif' => $pelangganAktif,
+            'baru'  => '+' . $pelangganBaru . ' baru di minggu ini',
         ];
 
+        $siapDiambil = max(0, (int) $ringkasan['siap_diambil']);
         $kpiSiapDiambil = [
-            'total'     => $ringkasan['siap_diambil'],
-            'sebelum17' => $ringkasan['siap_diambil'] . ' siap diambil',
+            'total'     => $siapDiambil,
+            'sebelum17' => $siapDiambil . ' siap diambil',
         ];
 
         // Deret Grafik Pendapatan 7 Hari Terakhir (selalu dimulai dari Senin s.d. Minggu)
@@ -138,13 +157,13 @@ function dashboard_controller_index(PDO $pdo): void
     $infoSelisihPesanan = ($selisihPesanan >= 0 ? '+' : '') . $selisihPesanan . ' dari kemarin';
 
     // Absensi karyawan login
-    $idKaryawan = ambil_id_karyawan_sesi($pdo) ?? 0;
-    $absensiRow = dashboard_ambil_absensi_hari_ini($pdo, $idKaryawan);
+    $idPengguna = ambil_id_pengguna_sesi($pdo) ?? 0;
+    $absensiRow = dashboard_ambil_absensi_hari_ini($pdo, $idPengguna);
 
     $presensiHariIni = [
         'jam_masuk'  => '--:--',
         'jam_pulang' => '--:--',
-        'status'     => 'tidak hadir',
+        'status'     => 'tidak_hadir',
     ];
     $jamKerjaTeks = '0j 0m';
     $jamMasukTeks = 'Belum check-in';
