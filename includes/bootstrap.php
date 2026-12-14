@@ -1,5 +1,6 @@
 <?php
 // Wajib di-require PERTAMA oleh setiap entry file di webroot.
+date_default_timezone_set('Asia/Jakarta');
 session_start();
 
 // Muat .env (KEY=VALUE per baris) jika ada — tanpa dependency.

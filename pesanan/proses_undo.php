@@ -59,11 +59,9 @@ $prevMap = [
     'diambil'     => 'selesai',
 ];
 
-$idKaryawan = (int) ($_SESSION['id_karyawan'] ?? $_SESSION['user_id'] ?? 1);
-$cekKaryawan = $pdo->prepare("SELECT id_karyawan FROM karyawan WHERE id_karyawan = :id");
-$cekKaryawan->execute(['id' => $idKaryawan]);
-if (!$cekKaryawan->fetch()) {
-    $idKaryawan = (int) $pdo->query("SELECT id_karyawan FROM karyawan LIMIT 1")->fetchColumn() ?: 1;
+$idPengguna = ambil_id_pengguna_sesi($pdo);
+if (!$idPengguna) {
+    $idPengguna = (int) $pdo->query("SELECT id_pengguna FROM pengguna ORDER BY id_pengguna ASC LIMIT 1")->fetchColumn() ?: 1;
 }
 
 try {
@@ -93,12 +91,12 @@ try {
 
     // Dicatat sebagai riwayat baru supaya jejak perubahan tetap utuh
     $riwayat = $pdo->prepare("
-        INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
-        VALUES (:id_pesanan, :id_karyawan, :status, NOW())
+        INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
+        VALUES (:id_pesanan, :id_pengguna, :status, NOW())
     ");
     $riwayat->execute([
         'id_pesanan'  => $idPesanan,
-        'id_karyawan' => $idKaryawan,
+        'id_pengguna' => $idPengguna,
         'status'      => $statusSebelum,
     ]);
 

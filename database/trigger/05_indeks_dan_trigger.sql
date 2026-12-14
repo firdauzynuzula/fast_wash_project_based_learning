@@ -10,7 +10,7 @@ CREATE INDEX IF NOT EXISTS idx_pelanggan_tanggal_daftar ON pelanggan (tanggal_da
 CREATE INDEX IF NOT EXISTS idx_sesi_login_pengguna      ON sesi_login (id_pengguna);
 CREATE INDEX IF NOT EXISTS idx_reset_password_pengguna  ON reset_password (id_pengguna);
 CREATE INDEX IF NOT EXISTS idx_pesanan_pelanggan        ON pesanan (id_pelanggan);
-CREATE INDEX IF NOT EXISTS idx_pesanan_karyawan         ON pesanan (id_karyawan);
+CREATE INDEX IF NOT EXISTS idx_pesanan_pengguna         ON pesanan (id_pengguna);
 CREATE INDEX IF NOT EXISTS idx_pesanan_status           ON pesanan (status);
 CREATE INDEX IF NOT EXISTS idx_pesanan_status_bayar     ON pesanan (status_bayar);
 CREATE INDEX IF NOT EXISTS idx_pesanan_token_nota        ON pesanan (token_nota);
@@ -66,9 +66,9 @@ DECLARE
 BEGIN
     v_id := COALESCE(NEW.id_pesanan, OLD.id_pesanan);
     UPDATE pesanan p
-       SET subtotal_layanan = COALESCE((SELECT SUM(d.subtotal)
-                                          FROM detail_pesanan d
-                                         WHERE d.id_pesanan = v_id), 0),
+       SET total_harga = COALESCE((SELECT SUM(d.subtotal)
+                                     FROM detail_pesanan d
+                                    WHERE d.id_pesanan = v_id), 0),
            estimasi_selesai = COALESCE(p.estimasi_selesai,
                 (SELECT p.tanggal_pesan + MAKE_INTERVAL(hours => MAX(l.durasi_jam))
                    FROM detail_pesanan d
@@ -89,7 +89,6 @@ FOR EACH ROW EXECUTE FUNCTION fn_hitung_total_pesanan();
 -- =====================================================================
 CREATE OR REPLACE FUNCTION fn_pesanan_hitung() RETURNS TRIGGER AS $$
 BEGIN
-    NEW.total_harga := NEW.subtotal_layanan + NEW.biaya_tambahan;
     IF TG_OP = 'UPDATE' THEN
         NEW.status_bayar := fn_status_bayar(NEW.id_pesanan, NEW.total_harga);
         IF NEW.status = 'selesai' AND OLD.status <> 'selesai' AND NEW.waktu_selesai IS NULL THEN
@@ -127,9 +126,9 @@ FOR EACH ROW EXECUTE FUNCTION fn_sinkron_status_bayar();
 -- =====================================================================
 CREATE OR REPLACE FUNCTION fn_jaga_transaksi() RETURNS TRIGGER AS $$
 BEGIN
-    IF (NEW.id_pesanan, NEW.id_karyawan, NEW.tanggal_bayar, NEW.jumlah_bayar, NEW.jenis_pembayaran)
+    IF (NEW.id_pesanan, NEW.id_pengguna, NEW.tanggal_bayar, NEW.jumlah_bayar, NEW.jenis_pembayaran)
        IS DISTINCT FROM
-       (OLD.id_pesanan, OLD.id_karyawan, OLD.tanggal_bayar, OLD.jumlah_bayar, OLD.jenis_pembayaran) THEN
+       (OLD.id_pesanan, OLD.id_pengguna, OLD.tanggal_bayar, OLD.jumlah_bayar, OLD.jenis_pembayaran) THEN
         RAISE EXCEPTION 'Data transaksi pembayaran tidak boleh diubah langsung demi integritas pembukuan kas.';
     END IF;
     RETURN NEW;

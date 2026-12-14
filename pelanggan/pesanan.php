@@ -10,9 +10,8 @@ $itemsByPesanan = [];
 if ($isValidToken) {
     $stmtHeader = $pdo->prepare("
         SELECT id_pesanan, kode_pesanan, tanggal_masuk, estimasi_selesai, waktu_selesai,
-               nama_pelanggan, no_whatsapp_pelanggan, kasir, subtotal_layanan,
-               biaya_tambahan, total_harga, status_cucian, status_bayar, catatan,
-               metode_pembayaran, tanggal_bayar, token_nota
+               nama_pelanggan, no_whatsapp_pelanggan, kasir, total_harga, status_cucian,
+               status_bayar, catatan, metode_pembayaran, tanggal_bayar, token_nota
           FROM v_nota_header
          WHERE token_nota = :token
          ORDER BY id_pesanan ASC
@@ -320,15 +319,22 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
                 $metodeArr = array_filter(array_column($pesananList, 'metode_pembayaran'));
                 $metodeStr = !empty($metodeArr) ? strtoupper((string) reset($metodeArr)) : '-';
 
-                // Status bayar keseluruhan
-                $semuaLunas = true;
+                // Status bayar keseluruhan & rincian terbayar
+                $semuaLunas    = true;
+                $jumlahLunas   = 0;
+                $totalTerbayar = 0.0;
                 foreach ($pesananList as $p) {
-                    if (strtolower((string) $p['status_bayar']) !== 'lunas') {
+                    $sbP = strtolower((string) $p['status_bayar']);
+                    if ($sbP === 'lunas') {
+                        $jumlahLunas++;
+                        $totalTerbayar += (float) $p['total_harga'];
+                    } else {
                         $semuaLunas = false;
-                        break;
                     }
                 }
-                $statusBayarGabungan = $semuaLunas ? 'Lunas' : 'Belum Lunas';
+                $sebagianLunas       = !$semuaLunas && $jumlahLunas > 0;
+                $sisaTagihanPublik   = max(0.0, round($totalGrandHarga - $totalTerbayar, 2));
+                $statusBayarGabungan = $semuaLunas ? 'Lunas' : ($sebagianLunas ? 'Bayar Sebagian' : 'Belum Lunas');
 
                 // Estimasi selesai
                 $estimasiArr = array_filter(array_column($pesananList, 'estimasi_selesai'));
@@ -382,6 +388,16 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
                             <dt class="text-slate-400 font-normal">Status Pembayaran</dt>
                             <dd class="text-slate-900 font-semibold" id="summaryStatusBayar"><?php echo e($statusBayarGabungan); ?></dd>
                         </div>
+                        <?php if ($sebagianLunas): ?>
+                            <div class="flex justify-between items-center">
+                                <dt class="text-slate-400 font-normal">Sudah Dibayar</dt>
+                                <dd class="text-emerald-700 font-semibold">Rp <?php echo number_format($totalTerbayar, 0, ',', '.'); ?></dd>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <dt class="text-slate-400 font-normal">Sisa Tagihan</dt>
+                                <dd class="text-[#d97706] font-semibold">Rp <?php echo number_format($sisaTagihanPublik, 0, ',', '.'); ?></dd>
+                            </div>
+                        <?php endif; ?>
                         <?php if ($estimasiMax): ?>
                             <div class="flex justify-between items-center">
                                 <dt class="text-slate-400 font-normal">Estimasi Siap</dt>
@@ -449,7 +465,7 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
             if (badgeBayar && statusBayar) {
                 const sb = String(statusBayar).toLowerCase().trim();
                 badgeBayar.textContent = (sb === 'lunas') ? 'Lunas' : ((sb === 'sebagian') ? 'Sebagian' : 'Belum Lunas');
-                badgeBayar.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-semibold mb-2 border ' +
+                badgeBayar.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-semibold border ' +
                     (sb === 'lunas' ? 'bg-emerald-50 text-emerald-700 border-emerald-100/80' :
                      (sb === 'sebagian' ? 'bg-sky-50 text-sky-700 border-sky-100/80' :
                                           'bg-[#fff4e5] text-[#d97706] border-amber-100/80'));
@@ -511,18 +527,21 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
 
                 let allDiambil = true;
                 let allLunas = true;
+                let anyPaid = false;
 
                 data.pesanan.forEach(item => {
                     const st = normalisasi(item.status);
+                    const sb = String(item.status_bayar).toLowerCase();
                     if (st !== 'diambil') allDiambil = false;
-                    if (String(item.status_bayar).toLowerCase() !== 'lunas') allLunas = false;
+                    if (sb !== 'lunas') allLunas = false;
+                    if (sb === 'lunas' || sb === 'sebagian') anyPaid = true;
 
                     updateCardStatus(item.kode_pesanan, item.status, item.status_bayar);
                 });
 
                 const summaryBayar = document.getElementById('summaryStatusBayar');
                 if (summaryBayar) {
-                    summaryBayar.textContent = allLunas ? 'Lunas' : 'Belum Lunas';
+                    summaryBayar.textContent = allLunas ? 'Lunas' : (anyPaid ? 'Bayar Sebagian' : 'Belum Lunas');
                 }
 
                 // Jika semua pesanan sudah diambil, hentikan polling

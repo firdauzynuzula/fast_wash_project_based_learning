@@ -26,37 +26,112 @@ $sqlWhere = " WHERE 1=1";
 $params = [];
 
 if ($cari !== '') {
-    $sqlWhere .= " AND (p.kode_pesanan ILIKE :cari OR pl.nama ILIKE :cari OR pl.no_telepon ILIKE :cari)";
+    $sqlWhere .= " AND (g.kode_pesanan ILIKE :cari OR g.semua_kode ILIKE :cari OR g.nama_pelanggan ILIKE :cari OR g.no_telepon ILIKE :cari)";
     $params['cari'] = '%' . $cari . '%';
 }
 if ($filterStatus !== '' && in_array($filterStatus, ['diterima', 'diproses', 'selesai', 'diambil'], true)) {
-    $sqlWhere .= " AND p.status = :status";
+    $sqlWhere .= " AND g.progres_cucian = :status";
     $params['status'] = $filterStatus;
 }
-if ($filterBayar !== '' && in_array($filterBayar, ['lunas', 'belum_lunas'], true)) {
-    $sqlWhere .= " AND p.status_bayar = :bayar";
+if ($filterBayar !== '' && in_array($filterBayar, ['lunas', 'sebagian', 'belum_lunas'], true)) {
+    $sqlWhere .= " AND g.status_pembayaran = :bayar";
     $params['bayar'] = $filterBayar;
 }
 
-$stmtCount = $pdo->prepare("SELECT COUNT(*) FROM pesanan p JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan" . $sqlWhere);
+$cteGrup = "
+    WITH bayar_per_pesanan AS (
+        SELECT id_pesanan, COALESCE(SUM(jumlah_bayar), 0) AS terbayar
+          FROM riwayat_transaksi
+         WHERE status_transaksi = 'lunas'
+         GROUP BY id_pesanan
+    ),
+    grup_pesanan AS (
+        SELECT COALESCE(NULLIF(p.token_nota, ''), p.id_pesanan::TEXT) AS group_key,
+               MIN(p.id_pesanan) AS id_pesanan,
+               REGEXP_REPLACE(MIN(p.kode_pesanan), '-[0-9]+$', '') AS kode_pesanan,
+               MIN(pl.nama) AS nama_pelanggan,
+               MIN(pl.no_telepon) AS no_telepon,
+               MAX(p.tanggal_pesan) AS tanggal_pesan,
+               COUNT(*) AS jumlah_item,
+               CASE
+                   WHEN BOOL_AND(p.status = 'diambil') THEN 'diambil'
+                   WHEN BOOL_AND(p.status IN ('selesai', 'diambil')) THEN 'selesai'
+                   WHEN BOOL_OR(p.status IN ('diproses', 'selesai', 'diambil')) THEN 'diproses'
+                   ELSE 'diterima'
+               END AS progres_cucian,
+               CASE
+                   WHEN BOOL_AND(p.status_bayar = 'lunas') THEN 'lunas'
+                   WHEN BOOL_OR(p.status_bayar IN ('lunas', 'sebagian')) THEN 'sebagian'
+                   ELSE 'belum_lunas'
+               END AS status_pembayaran,
+               SUM(p.total_harga) AS total_harga,
+               SUM(GREATEST(0, p.total_harga - COALESCE(bp.terbayar, 0))) AS sisa_tagihan,
+               STRING_AGG(p.kode_pesanan, ' ') AS semua_kode
+          FROM pesanan p
+          JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+          LEFT JOIN bayar_per_pesanan bp ON bp.id_pesanan = p.id_pesanan
+         GROUP BY COALESCE(NULLIF(p.token_nota, ''), p.id_pesanan::TEXT)
+    )
+";
+
+$stmtCount = $pdo->prepare($cteGrup . "SELECT COUNT(*) FROM grup_pesanan g" . $sqlWhere);
 $stmtCount->execute($params);
 $totalPesanan = (int) $stmtCount->fetchColumn();
 $totalHalaman = max(1, (int) ceil($totalPesanan / $limit));
 
-$sql = "SELECT p.id_pesanan,
-               p.kode_pesanan,
-               pl.nama AS nama_pelanggan,
-               p.status AS progres_cucian,
-               p.status_bayar AS status_pembayaran,
-               p.total_harga
-          FROM pesanan p
-          JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-          {$sqlWhere}
-         ORDER BY p.tanggal_pesan DESC, p.id_pesanan DESC
-         LIMIT {$limit} OFFSET {$offset}";
+$sql = $cteGrup . "
+    SELECT g.group_key,
+           g.id_pesanan,
+           g.kode_pesanan,
+           g.nama_pelanggan,
+           g.jumlah_item,
+           g.progres_cucian,
+           g.status_pembayaran,
+           g.total_harga,
+           g.sisa_tagihan
+      FROM grup_pesanan g
+      {$sqlWhere}
+     ORDER BY g.tanggal_pesan DESC, g.id_pesanan DESC
+     LIMIT {$limit} OFFSET {$offset}
+";
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $daftarPesanan = $stmt->fetchAll();
+
+// Ambil rincian sub-pesanan yang belum lunas untuk baris yang tampil (keperluan modal Bayar)
+$unpaidByGroup = [];
+if (!empty($daftarPesanan)) {
+    $groupKeys = array_values(array_unique(array_column($daftarPesanan, 'group_key')));
+    $phKeys    = implode(',', array_fill(0, count($groupKeys), '?'));
+    $stmtSub   = $pdo->prepare("
+        SELECT COALESCE(NULLIF(p.token_nota, ''), p.id_pesanan::TEXT) AS group_key,
+               p.id_pesanan,
+               p.kode_pesanan,
+               p.total_harga,
+               GREATEST(0, p.total_harga - COALESCE((
+                   SELECT SUM(rt.jumlah_bayar)
+                     FROM riwayat_transaksi rt
+                    WHERE rt.id_pesanan = p.id_pesanan AND rt.status_transaksi = 'lunas'
+               ), 0)) AS sisa_tagihan,
+               (SELECT string_agg(l.nama_layanan, ', ')
+                  FROM detail_pesanan d
+                  JOIN layanan l ON l.id_layanan = d.id_layanan
+                 WHERE d.id_pesanan = p.id_pesanan) AS nama_layanan
+          FROM pesanan p
+         WHERE COALESCE(NULLIF(p.token_nota, ''), p.id_pesanan::TEXT) IN ($phKeys)
+           AND p.status_bayar <> 'lunas'
+         ORDER BY p.id_pesanan ASC
+    ");
+    $stmtSub->execute($groupKeys);
+    foreach ($stmtSub->fetchAll() as $sub) {
+        $unpaidByGroup[$sub['group_key']][] = [
+            'id'      => (int) $sub['id_pesanan'],
+            'kode'    => (string) $sub['kode_pesanan'],
+            'layanan' => (string) ($sub['nama_layanan'] ?: 'Laundry'),
+            'sisa'    => (float) $sub['sisa_tagihan'],
+        ];
+    }
+}
 
 $flashSukses = $_SESSION['flash_sukses'] ?? null;
 $flashError  = $_SESSION['flash_error'] ?? null;
@@ -121,6 +196,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
         <select name="bayar" onchange="this.form.submit()" style="<?php echo $styleSelect; ?> width: 100%; white-space: nowrap;">
             <option value="">Status Pembayaran</option>
             <option value="belum_lunas" <?php echo $filterBayar === 'belum_lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
+            <option value="sebagian" <?php echo $filterBayar === 'sebagian' ? 'selected' : ''; ?>>Bayar Sebagian</option>
             <option value="lunas" <?php echo $filterBayar === 'lunas' ? 'selected' : ''; ?>>Lunas</option>
         </select>
         <div style="position: absolute; top: 0; bottom: 0; right: 14px; display: flex; align-items: center; pointer-events: none;"><?php echo $iconChevron; ?></div>
@@ -162,8 +238,11 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                 <?php else: ?>
                     <?php foreach ($daftarPesanan as $row): ?>
                         <?php
-                        $st      = strtolower($row['progres_cucian']);
-                        $isLunas = ($row['status_pembayaran'] === 'lunas');
+                        $st         = strtolower($row['progres_cucian']);
+                        $sb         = strtolower($row['status_pembayaran']);
+                        $isLunas    = ($sb === 'lunas');
+                        $isSebagian = ($sb === 'sebagian');
+                        $sisaBayar  = (float) ($row['sisa_tagihan'] ?? $row['total_harga']);
 
                         $badgeProgres = match ($st) {
                             'diterima' => ['Diterima', 'border border-blue-200 text-sky-600 bg-sky-50'],
@@ -172,9 +251,11 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                             'diambil'  => ['Diambil',  'border border-emerald-200 text-emerald-700 bg-emerald-50'],
                             default    => [ucfirst($st), 'border border-slate-200 text-slate-600 bg-slate-50'],
                         };
-                        $badgeBayar = $isLunas
-                            ? ['Lunas', 'border border-emerald-200 text-emerald-700 bg-emerald-50']
-                            : ['Belum Lunas', 'border border-amber-200 text-amber-600 bg-amber-50'];
+                        $badgeBayar = match ($sb) {
+                            'lunas'    => ['Lunas', 'border border-emerald-200 text-emerald-700 bg-emerald-50'],
+                            'sebagian' => ['Bayar Sebagian', 'border border-blue-200 text-sky-700 bg-sky-50'],
+                            default    => ['Belum Lunas', 'border border-amber-200 text-amber-600 bg-amber-50'],
+                        };
                         ?>
                         <tr class="hover:bg-slate-50/60 transition-colors">
                             <td class="py-4 px-6 whitespace-nowrap font-medium text-[#0a5cc7]">
@@ -196,8 +277,11 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                                         <?php if ($isLunas): ?>
                                             <a href="<?php echo $base; ?>pesanan/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
                                         <?php else: ?>
+                                            <?php if ($isSebagian): ?>
+                                                <a href="<?php echo $base; ?>pesanan/nota?id=<?php echo (int) $row['id_pesanan']; ?>" class="<?php echo $btnAksi; ?>" style="<?php echo $btnNotaStyle; ?>">Lihat Nota</a>
+                                            <?php endif; ?>
                                             <button type="button"
-                                                    onclick="bukaModalBayar(<?php echo (int) $row['id_pesanan']; ?>, '<?php echo e($row['kode_pesanan']); ?>', '<?php echo e($row['nama_pelanggan']); ?>', <?php echo (float) $row['total_harga']; ?>)"
+                                                    onclick="bukaModalBayar('<?php echo e($row['group_key']); ?>', <?php echo (int) $row['id_pesanan']; ?>, '<?php echo e($row['kode_pesanan']); ?>', '<?php echo e($row['nama_pelanggan']); ?>', <?php echo $sisaBayar; ?>)"
                                                     class="<?php echo $btnAksi; ?>" style="<?php echo $btnBayarStyle; ?>">Bayar</button>
                                         <?php endif; ?>
                                     <?php endif; ?>
@@ -266,12 +350,12 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
             </button>
         </div>
 
-        <form action="<?php echo $base; ?>pesanan/bayar" method="post">
+        <form id="formModalBayar" action="<?php echo $base; ?>pesanan/bayar" method="post">
             <input type="hidden" name="csrf" value="<?php echo e(csrf_token()); ?>">
             <input type="hidden" name="id_pesanan" id="modalIdPesanan" value="">
 
             <!-- Ringkasan -->
-            <div style="background:#F0F6FE; border-radius:18px; padding:20px 22px; margin-bottom:24px; display:flex; flex-direction:column; gap:12px;">
+            <div style="background:#F0F6FE; border-radius:18px; padding:20px 22px; margin-bottom:20px; display:flex; flex-direction:column; gap:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:15px;">
                     <span style="color:#64748B;">Kode Pesanan</span>
                     <span id="modalKodePesanan" style="font-weight:700; color:#0A7DE0;">-</span>
@@ -284,6 +368,12 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
                     <span style="color:#64748B;">Total Tagihan</span>
                     <span id="modalTotalHarga" style="font-weight:700; font-size:20px; color:#0A7DE0;">Rp 0</span>
                 </div>
+            </div>
+
+            <!-- Pilihan sub-pesanan (muncul bila ada lebih dari 1 sub-pesanan belum lunas) -->
+            <div id="modalSubWrap" style="display:none; margin-bottom:20px;">
+                <p style="font-size:14px; font-weight:700; color:#334155; margin:0 0 10px;">Pilih Sub-Pesanan yang Dibayar</p>
+                <div id="modalSubList" style="display:flex; flex-direction:column; gap:8px; max-height:160px; overflow-y:auto;"></div>
             </div>
 
             <!-- Metode pembayaran -->
@@ -301,7 +391,7 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
             <div style="display:flex; align-items:center; justify-content:flex-end; gap:12px;">
                 <button type="button" onclick="tutupModalBayar()"
                         style="padding:12px 20px; font-size:15px; color:#475569; background:none; border:0; cursor:pointer; border-radius:14px;">Batal</button>
-                <button type="submit"
+                <button type="submit" id="btnSubmitModalBayar"
                         style="padding:14px 28px; font-size:15px; font-weight:500; color:#FFFFFF; background:#0085FF; border:0; cursor:pointer; border-radius:14px;">Konfirmasi Lunas</button>
             </div>
         </form>
@@ -309,12 +399,57 @@ $iconChevron = '<svg width="16" height="16" fill="none" stroke="#6B7280" stroke-
 </div>
 
 <script>
-    function bukaModalBayar(id, kode, nama, total) {
-        document.getElementById('modalIdPesanan').value = id;
+    const UNPAID_BY_GROUP = <?php echo json_encode($unpaidByGroup, JSON_UNESCAPED_UNICODE); ?>;
+    const escHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function hitungTotalModalBayar() {
+        const checks = [...document.querySelectorAll('#modalSubList input[name="id_pesanan_list[]"]')];
+        if (checks.length === 0) return;
+        let total = 0;
+        let terpilih = 0;
+        checks.forEach(cb => {
+            if (cb.checked) {
+                total += parseFloat(cb.dataset.sisa) || 0;
+                terpilih++;
+            }
+        });
+        document.getElementById('modalTotalHarga').textContent = 'Rp ' + Math.round(total).toLocaleString('id-ID');
+        const btn = document.getElementById('btnSubmitModalBayar');
+        btn.disabled = terpilih === 0;
+        btn.style.opacity = terpilih === 0 ? '0.5' : '1';
+    }
+
+    function bukaModalBayar(groupKey, id, kode, nama, total) {
+        const items = UNPAID_BY_GROUP[groupKey] || [];
+        document.getElementById('modalIdPesanan').value = items.length === 1 ? items[0].id : id;
         document.getElementById('modalKodePesanan').textContent = kode;
         document.getElementById('modalNamaPelanggan').textContent = nama;
-        document.getElementById('modalTotalHarga').textContent = 'Rp ' + Number(total).toLocaleString('id-ID');
+        document.getElementById('modalTotalHarga').textContent = 'Rp ' + Math.round(Number(total)).toLocaleString('id-ID');
         document.querySelectorAll('#modalBayar input[name="metode"]').forEach(r => r.checked = false);
+
+        const subWrap = document.getElementById('modalSubWrap');
+        const subList = document.getElementById('modalSubList');
+        const btn = document.getElementById('btnSubmitModalBayar');
+        btn.disabled = false;
+        btn.style.opacity = '1';
+
+        if (items.length > 1) {
+            subList.innerHTML = items.map(it => `
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1.5px solid #E2E8F0;border-radius:14px;cursor:pointer;font-size:13px;background:#fff;">
+                    <span style="display:flex;align-items:center;gap:10px;">
+                        <input type="checkbox" name="id_pesanan_list[]" value="${it.id}" data-sisa="${it.sisa}" checked onchange="hitungTotalModalBayar()" style="width:16px;height:16px;accent-color:#0085FF;cursor:pointer;">
+                        <span><strong style="color:#0A7DE0;">${escHtml(it.kode)}</strong> · ${escHtml(it.layanan)}</span>
+                    </span>
+                    <span style="font-weight:700;color:#0F172A;white-space:nowrap;">Rp ${Math.round(it.sisa).toLocaleString('id-ID')}</span>
+                </label>
+            `).join('');
+            subWrap.style.display = 'block';
+            hitungTotalModalBayar();
+        } else {
+            subList.innerHTML = '';
+            subWrap.style.display = 'none';
+        }
+
         const m = document.getElementById('modalBayar');
         m.classList.remove('hidden');
         m.classList.add('flex');
