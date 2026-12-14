@@ -14,11 +14,6 @@ CREATE TABLE IF NOT EXISTS pelanggan (
     tanggal_daftar  TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
-COMMENT ON TABLE pelanggan IS 'Menyimpan profil pelanggan laundry';
-COMMENT ON COLUMN pelanggan.nama IS 'Nama lengkap pelanggan';
-COMMENT ON COLUMN pelanggan.no_telepon IS 'Nomor HP / WhatsApp pelanggan';
-COMMENT ON COLUMN pelanggan.tanggal_daftar IS 'Waktu registrasi pertama kali';
-
 -- 2. TABEL LAYANAN
 -- Katalog jenis layanan laundry, tarif per satuan, dan durasi estimasi
 CREATE TABLE IF NOT EXISTS layanan (
@@ -31,11 +26,6 @@ CREATE TABLE IF NOT EXISTS layanan (
     is_active       BOOLEAN       NOT NULL DEFAULT TRUE,
     delete_at       TIMESTAMP     DEFAULT NULL
 );
-
-COMMENT ON TABLE layanan IS 'Katalog jenis layanan laundry, tarif satuan, dan estimasi pengerjaan';
-COMMENT ON COLUMN layanan.deskripsi IS 'Deskripsi singkat layanan laundry pada katalog pengaturan';
-COMMENT ON COLUMN layanan.durasi_jam IS 'Estimasi standar pengerjaan dalam satuan jam';
-COMMENT ON COLUMN layanan.delete_at IS 'Waktu penghapusan lunak (soft delete); NULL berarti aktif di katalog';
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_layanan_nama_layanan_aktif
     ON layanan (LOWER(TRIM(nama_layanan)))

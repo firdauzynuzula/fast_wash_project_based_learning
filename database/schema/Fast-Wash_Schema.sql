@@ -60,14 +60,12 @@ CREATE TABLE IF NOT EXISTS detail_pesanan (
     id_layanan         INTEGER       NOT NULL REFERENCES layanan (id_layanan),
     qty                NUMERIC(6,2)  NOT NULL CHECK (qty > 0),
     harga_satuan       NUMERIC(12,2) NOT NULL CHECK (harga_satuan >= 0),
-    subtotal           NUMERIC(12,2) GENERATED ALWAYS AS (ROUND(qty * harga_satuan, 2)) STORED,
-    catatan            VARCHAR(255)
+    subtotal           NUMERIC(12,2) GENERATED ALWAYS AS (ROUND(qty * harga_satuan, 2)) STORED
 );
 
 CREATE TABLE IF NOT EXISTS riwayat_status_pesanan (
     id_riwayat_status_pesanan  SERIAL PRIMARY KEY,
     id_pesanan                 INTEGER     NOT NULL REFERENCES pesanan (id_pesanan) ON DELETE CASCADE,
-    id_pengguna                INTEGER     NOT NULL REFERENCES pengguna (id_pengguna),
     status                     VARCHAR(30) NOT NULL
                                CHECK (status IN ('diterima', 'diproses', 'selesai', 'diambil')),
     waktu                      TIMESTAMP   NOT NULL DEFAULT NOW()
