@@ -143,7 +143,19 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-count { padding:6px 12px; border-radius:20px; background:#eaf3ff; color:#0b7fe8; font-size:13px; font-weight:600; }
 .cf-tools { display:grid; grid-template-columns:minmax(200px,1fr) 191px 208px 110px; gap:16px; padding:0 40px 30px 28px; }
 .cf-wrap .cf-control { width:100%; min-width:0; height:48px; padding:0 14px; border:1px solid #dfe7f1; border-radius:12px; background-color:#fff; color:#52627a; font:inherit; font-size:15px; }
-.cf-wrap select.cf-control { -webkit-appearance:none; appearance:none; padding-right:40px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352627a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; }
+/* Dropdown Flowbite */
+.cf-dd { position:relative; min-width:0; }
+.cf-wrap .cf-dd-btn { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#17243b; cursor:pointer; text-align:left; outline:none; }
+.cf-wrap .cf-dd-btn:focus-visible, .cf-wrap .cf-dd:has(.cf-dd-menu:not(.hidden)) .cf-dd-btn { border-color:#c3d3ea; background:#f3f4f6; box-shadow:0 0 0 4px #dbeafe; }
+.cf-dd-btn svg { width:18px; height:18px; color:#6b7280; }
+.cf-dd-menu { position:absolute; z-index:30; width:100%; margin:0; padding:8px 0; list-style:none; border:1px solid #eef0f4; border-radius:14px; background:#fff; box-shadow:0 10px 25px rgba(23,36,59,.14); }
+.cf-dd-menu.hidden { display:none; }
+.cf-dd-menu li { margin:0; padding:0; }
+.cf-wrap .cf-dd-item { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:42px; padding:0 16px; border:0; border-radius:0; background:transparent; color:#374151; font:inherit; font-size:15px; font-weight:500; text-align:left; cursor:pointer; }
+.cf-wrap .cf-dd-item:hover { background:#f9fafb; }
+.cf-wrap .cf-dd-item[aria-checked="true"] { background:#f5f9ff; color:#0085ff; font-weight:600; }
+.cf-dd-item svg { width:16px; height:16px; visibility:hidden; }
+.cf-dd-item[aria-checked="true"] svg { visibility:visible; }
 .cf-wrap .cf-export { display:flex; align-items:center; justify-content:center; gap:8px; background:#f3f8ff; cursor:pointer; color:#2b3a52; }
 .cf-export svg { width:16px; height:16px; }
 .cf-wrap .cf-search { padding-left:44px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-5-5'/%3E%3C/svg%3E") no-repeat 16px center / 18px; }
@@ -179,12 +191,24 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-wrap.cf-modal { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(16,36,61,.5); }
 .cf-wrap.cf-modal.open { display:flex; }
 .cf-card { width:100%; max-width:420px; padding:24px; border-radius:16px; background:#fff; }
-.cf-card h3 { margin:0 0 14px; font-size:18px; font-weight:700; }
-.cf-card label { display:block; margin:12px 0; color:#52627a; font-size:13px; }
-.cf-wrap .cf-card .cf-control { display:block; margin-top:6px; }
-.cf-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
-.cf-wrap .cf-actions button { padding:10px 16px; border:1px solid #dfe7f1; border-radius:10px; background:#fff; cursor:pointer; }
-.cf-wrap .cf-actions button[type=submit] { background:#0085ff; border-color:#0085ff; color:#fff; }
+.cf-card h3 { margin:0; font-size:18px; font-weight:700; }
+.cf-form { position:relative; max-width:560px; max-height:100%; overflow-y:auto; padding:32px; border-radius:24px; }
+.cf-form h3 { margin:0 40px 8px 0; font-size:24px; line-height:1.3; color:#111a2e; }
+.cf-desc { margin:0 0 26px; color:#6b7280; font-size:14px; }
+.cf-wrap .cf-close { position:absolute; top:28px; right:28px; display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:8px; background:transparent; color:#6b7280; cursor:pointer; }
+.cf-wrap .cf-close:hover { background:#f3f4f6; }
+.cf-close svg { width:24px; height:24px; }
+.cf-group { margin-bottom:20px; }
+.cf-group label { display:block; margin-bottom:10px; color:#374151; font-size:14px; font-weight:600; }
+.cf-group label span { color:#ef4444; }
+.cf-field { position:relative; }
+.cf-wrap .cf-field svg { position:absolute; left:16px; top:50%; width:18px; height:18px; transform:translateY(-50%); color:#9ca3af; pointer-events:none; }
+.cf-wrap .cf-field input { display:block; width:100%; height:48px; padding:0 16px 0 46px; border:1px solid #e5e7eb; border-radius:14px; background:#fff; color:#17243b; font:inherit; font-size:14px; outline:none; box-shadow:none; }
+.cf-wrap .cf-field input::placeholder { color:#9ca3af; }
+.cf-wrap .cf-field input:focus { border-color:#0085ff; box-shadow:0 0 0 3px rgba(0,133,255,.14); }
+.cf-actions { display:flex; justify-content:flex-end; gap:14px; margin-top:30px; }
+.cf-wrap .cf-actions button { height:46px; padding:0 30px; border:1px solid #d1d5db; border-radius:14px; background:#fff; color:#374151; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.cf-wrap .cf-actions button[type=submit] { background:#0085ff; border-color:#0085ff; color:#fff; box-shadow:0 6px 14px rgba(0,133,255,.25); }
 .cf-notice { text-align:center; max-width:340px; }
 @media (max-width:1100px) {
     .cf-stats, .cf-tools { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -194,6 +218,9 @@ require_once __DIR__ . '/../includes/header.php';
     .cf-intro { flex-direction:column; align-items:flex-start; }
     .cf-stats { gap:12px; }
     .cf-tools { grid-template-columns:1fr; }
+    .cf-form { padding:22px; }
+    .cf-wrap .cf-close { top:18px; right:18px; }
+    .cf-wrap .cf-actions button { flex:1; padding:0 12px; }
 }
 </style>
 
@@ -234,16 +261,28 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="cf-tools">
             <input class="cf-control cf-search" id="cfSearch" type="search" placeholder="Cari Nama Pelanggan / Kode Pesanan" autocomplete="off">
-            <select class="cf-control" id="cfOrder" aria-label="Urutkan total pesanan">
-                <option value="">Total Pesanan</option>
-                <option value="desc">Terbanyak</option>
-                <option value="asc">Paling sedikit</option>
-            </select>
-            <select class="cf-control" id="cfSpend" aria-label="Urutkan total pengeluaran">
-                <option value="">Total Pengeluaran</option>
-                <option value="desc">Terbesar</option>
-                <option value="asc">Terkecil</option>
-            </select>
+            <div class="cf-dd">
+                <button class="cf-control cf-dd-btn" id="cfOrderBtn" type="button" data-dropdown-toggle="cfOrder" data-dropdown-offset-distance="8">
+                    <span id="cfOrderLabel">Total Pesanan</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <ul class="cf-dd-menu hidden" id="cfOrder" role="menu">
+                    <li><button class="cf-dd-item" type="button" role="menuitemradio" aria-checked="true" data-value=""><span>Total Pesanan</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></li>
+                    <li><button class="cf-dd-item" type="button" role="menuitemradio" aria-checked="false" data-value="desc"><span>Terbanyak</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></li>
+                    <li><button class="cf-dd-item" type="button" role="menuitemradio" aria-checked="false" data-value="asc"><span>Paling sedikit</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></li>
+                </ul>
+            </div>
+            <div class="cf-dd">
+                <button class="cf-control cf-dd-btn" id="cfSpendBtn" type="button" data-dropdown-toggle="cfSpend" data-dropdown-offset-distance="8">
+                    <span id="cfSpendLabel">Total Pengeluaran</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <ul class="cf-dd-menu hidden" id="cfSpend" role="menu">
+                    <li><button class="cf-dd-item" type="button" role="menuitemradio" aria-checked="true" data-value=""><span>Total Pengeluaran</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></li>
+                    <li><button class="cf-dd-item" type="button" role="menuitemradio" aria-checked="false" data-value="desc"><span>Terbesar</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></li>
+                    <li><button class="cf-dd-item" type="button" role="menuitemradio" aria-checked="false" data-value="asc"><span>Terkecil</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></button></li>
+                </ul>
+            </div>
             <button class="cf-control cf-export" type="button" onclick="cfExport()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Export</button>
         </div>
 
@@ -267,19 +306,32 @@ require_once __DIR__ . '/../includes/header.php';
     </section>
 </div>
 
-<div class="cf-wrap cf-modal" id="cfModal" role="dialog" aria-modal="true">
-    <form class="cf-card" action="../pelanggan/proses_tambah" method="POST">
-        <h3>Tambah Pelanggan</h3>
+<div class="cf-wrap cf-modal" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfModalTitle">
+    <form class="cf-card cf-form" action="../pelanggan/proses_tambah" method="POST">
+        <button class="cf-close" type="button" onclick="cfModal(false)" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <h3 id="cfModalTitle">Tambah Pelanggan</h3>
+        <p class="cf-desc">Masukkan data pelanggan baru untuk mulai mencatat pesanan</p>
         <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
-        <label>Nama Pelanggan
-            <input class="cf-control" id="cfName" name="nama" required maxlength="100" placeholder="Masukkan nama pelanggan">
-        </label>
-        <label>Nomor WhatsApp
-            <input class="cf-control" name="no_telepon" inputmode="tel" required maxlength="20" placeholder="+62 ...">
-        </label>
+
+        <div class="cf-group">
+            <label for="cfName">Nama Lengkap <span>*</span></label>
+            <div class="cf-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <input id="cfName" name="nama" required maxlength="100" placeholder="Contoh: Alyssa Naura" autocomplete="off">
+            </div>
+        </div>
+
+        <div class="cf-group">
+            <label for="cfPhone">Nomor WhatsApp <span>*</span></label>
+            <div class="cf-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+                <input id="cfPhone" type="tel" name="no_telepon" required maxlength="20" placeholder="Contoh: 0812-3456-7890" autocomplete="off">
+            </div>
+        </div>
+
         <div class="cf-actions">
             <button type="button" onclick="cfModal(false)">Batal</button>
-            <button type="submit">Simpan</button>
+            <button type="submit">Simpan Pelanggan</button>
         </div>
     </form>
 </div>
@@ -294,6 +346,7 @@ require_once __DIR__ . '/../includes/header.php';
     const flash = <?= json_encode($flash, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     let page = 1;
     const perPage = 6;
+    const sortBy = { cfOrder: '', cfSpend: '' };
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -301,8 +354,8 @@ require_once __DIR__ . '/../includes/header.php';
     function filtered() {
         const q = $('cfSearch').value.toLowerCase().trim();
         const rows = customers.filter(c => [c.nama, c.wa, c.raw, c.kode].join(' ').toLowerCase().includes(q));
-        const order = $('cfOrder').value;
-        const spend = $('cfSpend').value;
+        const order = sortBy.cfOrder;
+        const spend = sortBy.cfSpend;
         const key = order ? 'pesanan' : 'pengeluaran';
         const dir = order || spend;
         if (dir) rows.sort((a, b) => dir === 'desc' ? b[key] - a[key] : a[key] - b[key]);
@@ -346,8 +399,27 @@ require_once __DIR__ . '/../includes/header.php';
     $('cfPrev').onclick = () => { page--; render(); };
     $('cfNext').onclick = () => { page++; render(); };
     $('cfSearch').oninput = reset;
-    $('cfOrder').onchange = () => { $('cfSpend').value = ''; reset(); };
-    $('cfSpend').onchange = () => { $('cfOrder').value = ''; reset(); };
+
+    // Tandai pilihan aktif dan ubah label tombol
+    function pilih(id, value) {
+        sortBy[id] = value;
+        $(id).querySelectorAll('.cf-dd-item').forEach(item => {
+            const aktif = item.dataset.value === value;
+            item.setAttribute('aria-checked', aktif);
+            if (aktif) $(id + 'Label').textContent = item.textContent.trim();
+        });
+    }
+
+    ['cfOrder', 'cfSpend'].forEach(id => {
+        $(id).onclick = e => {
+            const item = e.target.closest('.cf-dd-item');
+            if (!item) return;
+            pilih(id === 'cfOrder' ? 'cfSpend' : 'cfOrder', '');
+            pilih(id, item.dataset.value);
+            reset();
+            $(id + 'Btn').click(); // tutup dropdown Flowbite
+        };
+    });
 
     window.cfModal = open => {
         $('cfModal').classList.toggle('open', open);
