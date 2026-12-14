@@ -17,6 +17,7 @@ $userInitial = $isPemilik ? 'F' : strtoupper(substr(trim($userName), 0, 1) ?: 'K
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fast Wash<?php echo isset($title) ? ' — ' . e($title) : ''; ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?php echo asset_url('assets/img/favicon.svg'); ?>">
     <!-- Stylesheet Tailwind CSS v4 & Flowbite terkompilasi (dengan Cache Busting) -->
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/style.css'); ?>">
 </head>
@@ -65,17 +66,6 @@ $userInitial = $isPemilik ? 'F' : strtoupper(substr(trim($userName), 0, 1) ?: 'K
 
                 <!-- Kanan: Lonceng Notifikasi & Pill Status Profil (Top-bar.png) -->
                 <div class="flex items-center gap-3">
-
-                    <!-- Lonceng Notifikasi dengan Indikator Kuning -->
-                    <button type="button"
-                            class="relative p-2.5 bg-white rounded-2xl shadow-xs border border-slate-100 hover:bg-slate-50 text-slate-600 transition-colors focus:outline-hidden"
-                            aria-label="Notifikasi">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                        </svg>
-                        <!-- Titik Indikator Kuning -->
-                        <span class="absolute top-2 right-2 w-2 h-2 bg-amber-400 rounded-full ring-2 ring-white"></span>
-                    </button>
 
                     <!-- Pill Badge Profil Pengguna (Top-bar.png) -->
                     <div class="flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 bg-white rounded-full border border-blue-100 shadow-xs">

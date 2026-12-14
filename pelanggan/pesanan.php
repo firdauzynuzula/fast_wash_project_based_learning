@@ -76,6 +76,7 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
     <title><?php echo e($pageTitle); ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?php echo asset_url('assets/img/favicon.svg'); ?>">
     <!-- Google Font: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
