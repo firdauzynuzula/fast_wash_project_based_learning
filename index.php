@@ -106,7 +106,11 @@ if (!isset($routes[$route])) {
     ?>
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><title>404 | Fast Wash</title></head>
+<head>
+    <meta charset="UTF-8">
+    <title>404 | Fast Wash</title>
+    <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>assets/img/favicon.svg">
+</head>
 <body style="font-family:sans-serif;text-align:center;padding:3rem">
     <h1>404 - Halaman tidak ditemukan</h1>
     <p><code><?php echo htmlspecialchars($route, ENT_QUOTES, 'UTF-8'); ?></code> tidak terdaftar.</p>

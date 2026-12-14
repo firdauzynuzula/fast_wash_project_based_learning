@@ -53,7 +53,7 @@ function dashboard_controller_index(PDO $pdo): void
         } elseif ($totalPesananKemarin > 0) {
             $perubahanPesanan = [
                 'label' => 'Kemarin ' . $totalPesananKemarin . ' pesanan',
-                'class' => 'text-slate-500',
+                'class' => 'text-emerald-500',
                 'naik'  => null,
             ];
         } else {
@@ -87,7 +87,7 @@ function dashboard_controller_index(PDO $pdo): void
         } elseif ($pendapatanKemarin > 0) {
             $perubahanPendapatan = [
                 'label' => 'Kemarin ' . dashboard_format_rupiah_ringkas($pendapatanKemarin),
-                'class' => 'text-slate-500',
+                'class' => 'text-emerald-500',
                 'naik'  => null,
             ];
         } else {
@@ -113,7 +113,7 @@ function dashboard_controller_index(PDO $pdo): void
         $siapDiambil = max(0, (int) $ringkasan['siap_diambil']);
         $kpiSiapDiambil = [
             'total'     => $siapDiambil,
-            'sebelum17' => $siapDiambil . ' siap diambil',
+            'sebelum17' => $siapDiambil . ' pesanan siap diambil',
         ];
 
         // Deret Grafik Pendapatan 7 Hari Terakhir (selalu dimulai dari Senin s.d. Minggu)
