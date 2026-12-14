@@ -93,7 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Siap Diambil</p>
                 <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo max(0, (int) ($kpiSiapDiambil['total'] ?? 0)); ?></p>
-                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 siap diambil'); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 pesanan siap diambil'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
