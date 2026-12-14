@@ -3,6 +3,9 @@
  * Fast Wash - Komponen Sidebar Navigasi Admin & Karyawan
  * Sesuai desain Figma (Header.png & Sidebar.png & Dokumen Pemilik)
  */
+if (!isset($base)) {
+    global $base;
+}
 $base = $base ?? './';
 global $route;
 $currentRoute = $route ?? '';
