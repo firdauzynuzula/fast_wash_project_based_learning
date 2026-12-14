@@ -1,3 +1,14 @@
+# Stage 1: Kompilasi Tailwind CSS v4 + Flowbite secara otomatis saat build
+FROM node:22-alpine AS css-builder
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run css:build
+
+# Stage 2: Runtime PHP 8.3 + Apache + Ekstensi PostgreSQL & Dompdf
 FROM php:8.3-apache-bookworm
 
 # Update & upgrade paket keamanan OS + install ekstensi PostgreSQL, GD, dan Mbstring (untuk Dompdf) + Composer
@@ -31,6 +42,9 @@ WORKDIR /var/www/html
 
 # Salin seluruh kode proyek ke dalam web root Apache
 COPY . /var/www/html/
+
+# Salin hasil kompilasi Tailwind CSS terbaru dari stage css-builder
+COPY --from=css-builder /app/assets/css/style.css /var/www/html/assets/css/style.css
 
 # Pasang dependensi PHP (termasuk Dompdf) tanpa dev dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction
