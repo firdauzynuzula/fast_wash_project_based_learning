@@ -36,99 +36,99 @@ ON CONFLICT (no_telepon) DO NOTHING;
 
 -- 4. SEED PESANAN SAMPLE (MEREFLEKSIKAN FIGMA)
 -- #FW24043: Alyssa Naura (Cuci + Setrika 4 kg, QRIS Lunas)
-INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, catatan)
-SELECT p.id_pelanggan, u.id_pengguna, '#FW24043', NOW() - INTERVAL '2 days', NOW() + INTERVAL '1 day', NOW() - INTERVAL '4 hours', 'selesai', 'Pakaian katun & kemeja kerja, pisahkan kerah'
+INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, catatan, token_nota)
+SELECT p.id_pelanggan, u.id_pengguna, '#FW24043', NOW() - INTERVAL '2 days', NOW() + INTERVAL '1 day', NOW() - INTERVAL '4 hours', 'selesai', 'Pakaian katun & kemeja kerja, pisahkan kerah', md5('#FW24043-fastwash-seed')
 FROM pelanggan p, pengguna u
 WHERE p.no_telepon = '081234567890' AND u.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-234: Areta Neila (Diproses, Belum Lunas)
-INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, status, catatan)
-SELECT p.id_pelanggan, u.id_pengguna, 'FW-234', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', 'diproses', 'Gamis & jilbab lembut'
+INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, status, catatan, token_nota)
+SELECT p.id_pelanggan, u.id_pengguna, 'FW-234', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', 'diproses', 'Gamis & jilbab lembut', md5('FW-234-fastwash-seed')
 FROM pelanggan p, pengguna u
 WHERE p.no_telepon = '081234567813' AND u.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-233: Ayusha Marella (Diproses, Belum Lunas)
-INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, status, catatan)
-SELECT p.id_pelanggan, u.id_pengguna, 'FW-233', NOW() - INTERVAL '18 hours', NOW() + INTERVAL '12 hours', 'diproses', 'Celana bahan'
+INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, status, catatan, token_nota)
+SELECT p.id_pelanggan, u.id_pengguna, 'FW-233', NOW() - INTERVAL '18 hours', NOW() + INTERVAL '12 hours', 'diproses', 'Celana bahan', md5('FW-233-fastwash-seed')
 FROM pelanggan p, pengguna u
 WHERE p.no_telepon = '081234567814' AND u.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-232: Sarah Amanda (Diproses, Lunas Tunai)
-INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, status, catatan)
-SELECT p.id_pelanggan, u.id_pengguna, 'FW-232', NOW() - INTERVAL '20 hours', NOW() + INTERVAL '10 hours', 'diproses', 'Selimut tebal'
+INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, status, catatan, token_nota)
+SELECT p.id_pelanggan, u.id_pengguna, 'FW-232', NOW() - INTERVAL '20 hours', NOW() + INTERVAL '10 hours', 'diproses', 'Selimut tebal', md5('FW-232-fastwash-seed')
 FROM pelanggan p, pengguna u
 WHERE p.no_telepon = '081234567811' AND u.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-231: Lucky Satria (Diambil, Lunas Transfer, Layanan Ekspress)
-INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, catatan)
-SELECT p.id_pelanggan, u.id_pengguna, 'FW-231', NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', 'diambil', 'Layanan ekspress 6 jam'
+INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, catatan, token_nota)
+SELECT p.id_pelanggan, u.id_pengguna, 'FW-231', NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', 'diambil', 'Layanan ekspress 6 jam', md5('FW-231-fastwash-seed')
 FROM pelanggan p, pengguna u
 WHERE p.no_telepon = '081234567815' AND u.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-230: Muhammad Nayaka (Diambil, Lunas QRIS)
-INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, catatan)
-SELECT p.id_pelanggan, u.id_pengguna, 'FW-230', NOW() - INTERVAL '4 days', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days', 'diambil', 'Jaket hoodie'
+INSERT INTO pesanan (id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, catatan, token_nota)
+SELECT p.id_pelanggan, u.id_pengguna, 'FW-230', NOW() - INTERVAL '4 days', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days', 'diambil', 'Jaket hoodie', md5('FW-230-fastwash-seed')
 FROM pelanggan p, pengguna u
 WHERE p.no_telepon = '081234567816' AND u.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- 5. SEED DETAIL PESANAN
-INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-SELECT p.id_pesanan, l.id_layanan, 4.0, l.harga, 'Pewangi Ocean Fresh'
+INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+SELECT p.id_pesanan, l.id_layanan, 4.0, l.harga
 FROM pesanan p, layanan l
 WHERE p.kode_pesanan = '#FW24043' AND l.nama_layanan = 'Cuci + Setrika'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-SELECT p.id_pesanan, l.id_layanan, 3.0, l.harga, 'Bahan halus'
+INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+SELECT p.id_pesanan, l.id_layanan, 3.0, l.harga
 FROM pesanan p, layanan l
 WHERE p.kode_pesanan = 'FW-234' AND l.nama_layanan = 'Cuci Kering'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-SELECT p.id_pesanan, l.id_layanan, 5.0, l.harga, 'Pewangi Lavender'
+INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+SELECT p.id_pesanan, l.id_layanan, 5.0, l.harga
 FROM pesanan p, layanan l
 WHERE p.kode_pesanan = 'FW-233' AND l.nama_layanan = 'Setrika'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-SELECT p.id_pesanan, l.id_layanan, 3.5, l.harga, 'Standar'
+INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+SELECT p.id_pesanan, l.id_layanan, 3.5, l.harga
 FROM pesanan p, layanan l
 WHERE p.kode_pesanan = 'FW-232' AND l.nama_layanan = 'Cuci + Setrika'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-SELECT p.id_pesanan, l.id_layanan, 5.0, l.harga, 'Ekspress 6 Jam'
+INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+SELECT p.id_pesanan, l.id_layanan, 5.0, l.harga
 FROM pesanan p, layanan l
 WHERE p.kode_pesanan = 'FW-231' AND l.nama_layanan = 'Layanan Ekspress'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-SELECT p.id_pesanan, l.id_layanan, 2.5, l.harga, 'Kemasan plastik dobel'
+INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+SELECT p.id_pesanan, l.id_layanan, 2.5, l.harga
 FROM pesanan p, layanan l
 WHERE p.kode_pesanan = 'FW-230' AND l.nama_layanan = 'Cuci Kering'
 ON CONFLICT DO NOTHING;
 
 -- 6. SEED RIWAYAT STATUS PESANAN
-INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
-SELECT p.id_pesanan, p.id_pengguna, 'diterima', p.tanggal_pesan
+INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+SELECT p.id_pesanan, 'diterima', p.tanggal_pesan
 FROM pesanan p;
 
-INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
-SELECT p.id_pesanan, p.id_pengguna, 'diproses', p.tanggal_pesan + INTERVAL '2 hours'
+INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+SELECT p.id_pesanan, 'diproses', p.tanggal_pesan + INTERVAL '2 hours'
 FROM pesanan p WHERE p.status IN ('diproses', 'selesai', 'diambil');
 
-INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
-SELECT p.id_pesanan, p.id_pengguna, 'selesai', p.tanggal_pesan + INTERVAL '12 hours'
+INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+SELECT p.id_pesanan, 'selesai', p.tanggal_pesan + INTERVAL '12 hours'
 FROM pesanan p WHERE p.status IN ('selesai', 'diambil');
 
-INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
-SELECT p.id_pesanan, p.id_pengguna, 'diambil', p.tanggal_pesan + INTERVAL '24 hours'
+INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+SELECT p.id_pesanan, 'diambil', p.tanggal_pesan + INTERVAL '24 hours'
 FROM pesanan p WHERE p.status = 'diambil';
 
 -- 7. SEED RIWAYAT TRANSAKSI PEMBAYARAN

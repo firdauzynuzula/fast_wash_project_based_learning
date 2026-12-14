@@ -55,43 +55,43 @@ ON CONFLICT (email) DO NOTHING;
 
 -- 6. SEED PESANAN SAMPLE (MEREFLEKSIKAN FIGMA)
 -- #FW24043: Alyssa Naura (Cuci + Setrika 4 kg, QRIS Lunas)
-INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, biaya_tambahan, catatan)
-SELECT p.id_pelanggan, k.id_karyawan, '#FW24043', NOW() - INTERVAL '2 days', NOW() + INTERVAL '1 day', NOW() - INTERVAL '4 hours', 'selesai', 0, 'Pakaian katun & kemeja kerja, pisahkan kerah'
+INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, biaya_tambahan, catatan, token_nota)
+SELECT p.id_pelanggan, k.id_karyawan, '#FW24043', NOW() - INTERVAL '2 days', NOW() + INTERVAL '1 day', NOW() - INTERVAL '4 hours', 'selesai', 0, 'Pakaian katun & kemeja kerja, pisahkan kerah', md5('#FW24043-fastwash-seed')
 FROM pelanggan p, karyawan k
 WHERE p.no_telepon = '081234567890' AND k.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
--- #FW-234: Areta Neila (Dicuci, Belum Lunas)
-INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, status, biaya_tambahan, catatan)
-SELECT p.id_pelanggan, k.id_karyawan, 'FW-234', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', 'dicuci', 0, 'Gamis & jilbab lembut'
+-- #FW-234: Areta Neila (Diproses, Belum Lunas)
+INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, status, biaya_tambahan, catatan, token_nota)
+SELECT p.id_pelanggan, k.id_karyawan, 'FW-234', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', 'diproses', 0, 'Gamis & jilbab lembut', md5('FW-234-fastwash-seed')
 FROM pelanggan p, karyawan k
 WHERE p.no_telepon = '081234567813' AND k.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
--- #FW-233: Ayusha Marella (Disetrika, Belum Lunas)
-INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, status, biaya_tambahan, catatan)
-SELECT p.id_pelanggan, k.id_karyawan, 'FW-233', NOW() - INTERVAL '18 hours', NOW() + INTERVAL '12 hours', 'disetrika', 0, 'Celana bahan'
+-- #FW-233: Ayusha Marella (Diproses, Belum Lunas)
+INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, status, biaya_tambahan, catatan, token_nota)
+SELECT p.id_pelanggan, k.id_karyawan, 'FW-233', NOW() - INTERVAL '18 hours', NOW() + INTERVAL '12 hours', 'diproses', 0, 'Celana bahan', md5('FW-233-fastwash-seed')
 FROM pelanggan p, karyawan k
 WHERE p.no_telepon = '081234567814' AND k.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
--- #FW-232: Firdauzy Nuzula (Disetrika, Lunas Tunai)
-INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, status, biaya_tambahan, catatan)
-SELECT p.id_pelanggan, k.id_karyawan, 'FW-232', NOW() - INTERVAL '20 hours', NOW() + INTERVAL '10 hours', 'disetrika', 0, 'Selimut tebal'
+-- #FW-232: Sarah Amanda (Diproses, Lunas Tunai)
+INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, status, biaya_tambahan, catatan, token_nota)
+SELECT p.id_pelanggan, k.id_karyawan, 'FW-232', NOW() - INTERVAL '20 hours', NOW() + INTERVAL '10 hours', 'diproses', 0, 'Selimut tebal', md5('FW-232-fastwash-seed')
 FROM pelanggan p, karyawan k
 WHERE p.no_telepon = '081234567811' AND k.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-231: Lucky Satria (Diambil, Lunas Transfer)
-INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, biaya_tambahan, catatan)
-SELECT p.id_pelanggan, k.id_karyawan, 'FW-231', NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', 'diambil', 10000, 'Layanan cepat 6 jam'
+INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, biaya_tambahan, catatan, token_nota)
+SELECT p.id_pelanggan, k.id_karyawan, 'FW-231', NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', 'diambil', 10000, 'Layanan cepat 6 jam', md5('FW-231-fastwash-seed')
 FROM pelanggan p, karyawan k
 WHERE p.no_telepon = '081234567815' AND k.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
 
 -- #FW-230: Muhammad Nayaka (Diambil, Lunas QRIS)
-INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, biaya_tambahan, catatan)
-SELECT p.id_pelanggan, k.id_karyawan, 'FW-230', NOW() - INTERVAL '4 days', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days', 'diambil', 0, 'Jaket hoodie'
+INSERT INTO pesanan (id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan, estimasi_selesai, waktu_selesai, status, biaya_tambahan, catatan, token_nota)
+SELECT p.id_pelanggan, k.id_karyawan, 'FW-230', NOW() - INTERVAL '4 days', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days', 'diambil', 0, 'Jaket hoodie', md5('FW-230-fastwash-seed')
 FROM pelanggan p, karyawan k
 WHERE p.no_telepon = '081234567816' AND k.no_telepon = '081234567801'
 ON CONFLICT (kode_pesanan) DO NOTHING;
@@ -145,12 +145,8 @@ SELECT p.id_pesanan, p.id_karyawan, 'diterima', p.tanggal_pesan
 FROM pesanan p;
 
 INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
-SELECT p.id_pesanan, p.id_karyawan, 'dicuci', p.tanggal_pesan + INTERVAL '2 hours'
-FROM pesanan p WHERE p.status IN ('dicuci', 'dikeringkan', 'disetrika', 'selesai', 'diambil');
-
-INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
-SELECT p.id_pesanan, p.id_karyawan, 'disetrika', p.tanggal_pesan + INTERVAL '6 hours'
-FROM pesanan p WHERE p.status IN ('disetrika', 'selesai', 'diambil');
+SELECT p.id_pesanan, p.id_karyawan, 'diproses', p.tanggal_pesan + INTERVAL '2 hours'
+FROM pesanan p WHERE p.status IN ('diproses', 'selesai', 'diambil');
 
 INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
 SELECT p.id_pesanan, p.id_karyawan, 'selesai', p.tanggal_pesan + INTERVAL '12 hours'

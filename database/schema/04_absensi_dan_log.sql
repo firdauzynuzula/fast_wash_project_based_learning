@@ -18,8 +18,6 @@ CREATE TABLE IF NOT EXISTS absensi (
         CHECK (jam_pulang IS NULL OR (jam_masuk IS NOT NULL AND jam_pulang >= jam_masuk))
 );
 
-COMMENT ON TABLE absensi IS 'Rekapitulasi kehadiran harian karyawan (check-in / check-out mandiri)';
-
 -- 2. TABEL LOG AKTIFITAS
 CREATE TABLE IF NOT EXISTS log_aktifitas (
     id_log          SERIAL PRIMARY KEY,
@@ -30,5 +28,3 @@ CREATE TABLE IF NOT EXISTS log_aktifitas (
     deskripsi       TEXT         NOT NULL,
     ip_address      VARCHAR(45)  NOT NULL DEFAULT '127.0.0.1'
 );
-
-COMMENT ON TABLE log_aktifitas IS 'Audit trail jejak aktivitas pengguna sistem (immutable / tidak dapat diubah)';
