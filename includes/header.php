@@ -4,6 +4,9 @@
  * Menampilkan tag <head>, kerangka utama satu layar penuh (h-screen overflow-hidden),
  * komponen sidebar, dan Top Header Bar (Top-bar.png).
  */
+if (!isset($base)) {
+    global $base;
+}
 $base = $base ?? './';
 $userRole = $_SESSION['role'] ?? ($userRole ?? 'karyawan');
 $isPemilik = ($userRole === 'pemilik' || $userRole === 'admin');
