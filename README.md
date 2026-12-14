@@ -437,15 +437,20 @@ Container akan menjalankan layanan web Apache + PHP 8.3 yang siap dihubungkan ke
 
 Stylesheet yang telah dikompilasi sudah disertakan langsung di berkas [`assets/css/style.css`](file:///E:/fast-wash-pbl/assets/css/style.css) sehingga aplikasi **siap pakai tanpa perlu proses build**.
 
-Jika Anda memodifikasi tampilan antarmuka, file template PHP, atau file sumber `assets/css/input.css`, lakukan kompilasi menggunakan Tailwind CLI lokal:
+Jika Anda memodifikasi tampilan antarmuka, file template PHP, atau file sumber `assets/css/input.css`, jalankan `npm install` (cukup sekali setelah clone) lalu kompilasi menggunakan script npm (berjalan di Windows, macOS, dan Linux):
 
 ```bash
+# Pasang dependensi frontend (Flowbite & Tailwind CSS CLI)
+npm install
+
 # Kompilasi minified sekali eksekusi
-tools\tailwindcss.exe -i assets/css/input.css -o assets/css/style.css --minify
+npm run css:build
 
 # Mode pemantauan otomatis (watch mode saat development)
-tools\tailwindcss.exe -i assets/css/input.css -o assets/css/style.css --watch
+npm run css:watch
 ```
+
+> *(Opsional khusus Windows bila memiliki biner lokal di `tools/tailwindcss.exe`: `tools\tailwindcss.exe -i assets/css/input.css -o assets/css/style.css --minify`)*
 
 ---
 
