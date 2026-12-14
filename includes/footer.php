@@ -1,7 +1,16 @@
-    </main>
-    <footer class="max-w-5xl mx-auto px-4 py-6 text-center text-xs text-gray-400">
-        Fast Wash &mdash; Proyek PBL
-    </footer>
-    <script src="<?php echo $base; ?>assets/js/app.js"></script>
+<?php
+/**
+ * Fast Wash - Tata Letak Footer Bersama
+ * Menutup tag <main>, wrapper konten, kontainer layout, dan memuat script.
+ */
+$base = $base ?? './';
+?>
+            </main>
+        </div>
+    </div>
+
+    <!-- Dependensi Skrip Global -->
+    <script src="<?php echo asset_url('assets/vendor/flowbite.min.js'); ?>"></script>
+    <script src="<?php echo asset_url('assets/js/app.js'); ?>"></script>
 </body>
 </html>

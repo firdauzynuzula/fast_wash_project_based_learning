@@ -1,0 +1,6 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Pastikan shell scripts dan Git hooks selalu LF (mencegah error eksekusi di Windows/Linux)
+*.sh text eol=lf
+.githooks/* text eol=lf

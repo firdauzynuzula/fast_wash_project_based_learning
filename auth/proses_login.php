@@ -1,9 +1,33 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/auth_db.php';
 
-// TODO: csrf_check(); cari user by username; password_verify();
-//       sukses -> set $_SESSION['user_id'] & $_SESSION['nama'], redirect ke ../index
-//       gagal  -> redirect kembali ke login
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: ' . $base . '');
+    exit;
+}
 
-header('Location: login');
+csrf_check();
+
+$username     = trim($_POST['username'] ?? '');
+$password     = (string) ($_POST['password'] ?? '');
+$selectedRole = in_array($_POST['role'] ?? '', ['pemilik', 'karyawan'], true) ? $_POST['role'] : 'karyawan';
+$ingat        = isset($_POST['ingat']);
+
+$user = verifikasi_login($pdo, $username, $password, $selectedRole);
+
+if ($user) {
+    mulai_sesi($pdo, $user, $ingat);
+    catat_log_aktifitas(
+        $pdo,
+        'Keamanan',
+        'LOGIN',
+        'Login berhasil ke sistem Fast Wash sebagai ' . ucfirst((string) $user['role']) . " ({$user['nama']})"
+    );
+    header('Location: ' . $base . 'dashboard');
+    exit;
+}
+
+$_SESSION['flash_error'] = 'Email/nomor HP, kata sandi, atau peran salah.';
+header('Location: ' . $base . '');
 exit;
