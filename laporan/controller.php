@@ -102,6 +102,8 @@ function laporan_resolve_periode(array $query): array
  */
 function laporan_controller_index(PDO $pdo): void
 {
+    global $base;
+
     laporan_guard_pemilik();
 
     $resolved     = laporan_resolve_periode($_GET);
