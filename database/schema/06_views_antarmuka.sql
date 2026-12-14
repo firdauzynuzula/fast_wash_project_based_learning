@@ -144,8 +144,7 @@ SELECT d.id_detail_pesanan,
        d.qty,
        l.satuan,
        d.harga_satuan,
-       d.subtotal,
-       d.catatan
+       d.subtotal
   FROM detail_pesanan d
   JOIN layanan l ON l.id_layanan = d.id_layanan
  ORDER BY d.id_detail_pesanan;

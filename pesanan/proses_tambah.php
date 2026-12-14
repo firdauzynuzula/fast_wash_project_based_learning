@@ -110,12 +110,12 @@ try {
         ) RETURNING id_pesanan
     ");
     $stmtDetail = $pdo->prepare("
-        INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-        VALUES (:id_pesanan, :id_layanan, :qty, :harga_satuan, :catatan)
+        INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+        VALUES (:id_pesanan, :id_layanan, :qty, :harga_satuan)
     ");
     $stmtRiwayat = $pdo->prepare("
-        INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
-        VALUES (:id_pesanan, :id_pengguna, 'diterima', NOW())
+        INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+        VALUES (:id_pesanan, 'diterima', NOW())
     ");
     $stmtCekKode = $pdo->prepare("SELECT 1 FROM pesanan WHERE kode_pesanan = :k");
 
@@ -181,12 +181,10 @@ try {
             'id_layanan'   => $it['id_layanan'],
             'qty'          => $it['qty'],
             'harga_satuan' => $it['harga'],
-            'catatan'      => $it['catatan'] ?: null,
         ]);
 
         $stmtRiwayat->execute([
-            'id_pesanan'  => $idPesananSub,
-            'id_pengguna' => $idPengguna,
+            'id_pesanan' => $idPesananSub,
         ]);
 
         if ($it['status_bayar'] === 'lunas') {

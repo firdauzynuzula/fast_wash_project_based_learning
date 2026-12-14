@@ -24,9 +24,6 @@ CREATE TABLE IF NOT EXISTS pesanan (
         CHECK (status_bayar IN ('belum_lunas', 'sebagian', 'lunas'))
 );
 
-COMMENT ON TABLE pesanan IS 'Pencatatan pesanan laundry utama, status progres, dan status pembayaran';
-COMMENT ON COLUMN pesanan.status IS '4 tahap progres cucian: diterima, diproses, selesai, diambil';
-
 -- 2. TABEL DETAIL PESANAN
 CREATE TABLE IF NOT EXISTS detail_pesanan (
     id_detail_pesanan   SERIAL PRIMARY KEY,
@@ -34,24 +31,18 @@ CREATE TABLE IF NOT EXISTS detail_pesanan (
     id_layanan          INTEGER       NOT NULL REFERENCES layanan (id_layanan),
     qty                 NUMERIC(6,2)  NOT NULL CHECK (qty > 0),
     harga_satuan        NUMERIC(12,2) NOT NULL CHECK (harga_satuan >= 0),
-    subtotal            NUMERIC(12,2) GENERATED ALWAYS AS (ROUND(qty * harga_satuan, 2)) STORED,
-    catatan             VARCHAR(255)
+    subtotal            NUMERIC(12,2) GENERATED ALWAYS AS (ROUND(qty * harga_satuan, 2)) STORED
 );
-
-COMMENT ON TABLE detail_pesanan IS 'Rincian item layanan dalam satu pesanan (mendukung multi item / layanan)';
 
 -- 3. TABEL RIWAYAT STATUS PESANAN
 CREATE TABLE IF NOT EXISTS riwayat_status_pesanan (
     id_riwayat_status_pesanan SERIAL PRIMARY KEY,
     id_pesanan          INTEGER     NOT NULL REFERENCES pesanan (id_pesanan) ON DELETE CASCADE,
-    id_pengguna         INTEGER     NOT NULL REFERENCES pengguna (id_pengguna),
     status              VARCHAR(30) NOT NULL,
     waktu               TIMESTAMP   NOT NULL DEFAULT NOW(),
     CONSTRAINT chk_riwayat_status
         CHECK (status IN ('pending', 'diterima', 'diproses', 'dicuci', 'dikeringkan', 'disetrika', 'selesai', 'diambil'))
 );
-
-COMMENT ON TABLE riwayat_status_pesanan IS 'Log perubahan tahapan pengerjaan cucian dari waktu ke waktu oleh karyawan';
 
 -- 4. TABEL RIWAYAT TRANSAKSI (APPEND-ONLY)
 CREATE TABLE IF NOT EXISTS riwayat_transaksi (
@@ -67,10 +58,6 @@ CREATE TABLE IF NOT EXISTS riwayat_transaksi (
     CONSTRAINT chk_transaksi_status
         CHECK (status_transaksi IN ('lunas', 'belum_lunas'))
 );
-
-COMMENT ON TABLE riwayat_transaksi IS 'Pencatatan pembayaran transaksi bersifat Append-Only. Koreksi hanya melalui mekanisme Void';
-COMMENT ON COLUMN riwayat_transaksi.jenis_pembayaran IS 'Metode pembayaran di UI: tunai, qris, transfer';
-COMMENT ON COLUMN riwayat_transaksi.status_transaksi IS 'lunas = sah/tercatat kas, belum_lunas = dibatalkan/void';
 
 ROLLBACK;
 

@@ -60,12 +60,6 @@ $nextMap = [
     'diambil'     => null,
 ];
 
-// Petugas yang mengubah status
-$idPengguna = ambil_id_pengguna_sesi($pdo);
-if (!$idPengguna) {
-    $idPengguna = (int) $pdo->query("SELECT id_pengguna FROM pengguna ORDER BY id_pengguna ASC LIMIT 1")->fetchColumn() ?: 1;
-}
-
 try {
     $pdo->beginTransaction();
 
@@ -99,13 +93,12 @@ try {
     $upd->execute(['status' => $statusBerikut, 'id' => $idPesanan]);
 
     $riwayat = $pdo->prepare("
-        INSERT INTO riwayat_status_pesanan (id_pesanan, id_pengguna, status, waktu)
-        VALUES (:id_pesanan, :id_pengguna, :status, NOW())
+        INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+        VALUES (:id_pesanan, :status, NOW())
     ");
     $riwayat->execute([
-        'id_pesanan'  => $idPesanan,
-        'id_pengguna' => $idPengguna,
-        'status'      => $statusBerikut,
+        'id_pesanan' => $idPesanan,
+        'status'     => $statusBerikut,
     ]);
 
     catat_log_aktifitas(

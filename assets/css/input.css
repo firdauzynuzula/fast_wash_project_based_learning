@@ -4,6 +4,8 @@
 @import "flowbite/src/themes/default";
 
 @source "../../**/*.php";
+@source "../../node_modules/flowbite";
+@source "../../node_modules/flowbite-datepicker";
 
 @theme {
     --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;

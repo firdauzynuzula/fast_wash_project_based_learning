@@ -18,8 +18,6 @@ CREATE TABLE IF NOT EXISTS pengguna (
         CHECK (role IN ('pemilik', 'karyawan'))
 );
 
-COMMENT ON TABLE pengguna IS 'Akun kredensial dan profil internal sistem untuk Pemilik dan Karyawan';
-
 -- 2. TABEL SESI LOGIN
 CREATE TABLE IF NOT EXISTS sesi_login (
     id_sesion           SERIAL PRIMARY KEY,
@@ -32,8 +30,6 @@ CREATE TABLE IF NOT EXISTS sesi_login (
     CONSTRAINT chk_sesi_waktu CHECK (waktu_kadaluarsa > waktu_login)
 );
 
-COMMENT ON TABLE sesi_login IS 'Pencatatan sesi aktif login dan opsi remember me';
-
 -- 3. TABEL RESET PASSWORD
 CREATE TABLE IF NOT EXISTS reset_password (
     id_reset_password   SERIAL PRIMARY KEY,
@@ -44,5 +40,3 @@ CREATE TABLE IF NOT EXISTS reset_password (
     waktu_dipakai       TIMESTAMP,
     CONSTRAINT chk_reset_waktu CHECK (waktu_kadaluarsa > waktu_dibuat)
 );
-
-COMMENT ON TABLE reset_password IS 'Token verifikasi saat pengguna meminta reset kata sandi';
