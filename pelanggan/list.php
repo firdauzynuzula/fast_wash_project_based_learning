@@ -1,610 +1,388 @@
-
 <?php
-/**
- * Fast Wash - Daftar Pelanggan
- * Data diambil dari database PostgreSQL.
- */
-
-$title = 'Data Pelanggan';
+$title = 'Daftar Pelanggan';
 $breadcrumb = [
     ['label' => 'Pelanggan', 'url' => 'pelanggan/list'],
-    ['label' => 'Data Pelanggan'],
+    ['label' => 'Daftar Pelanggan'],
 ];
 
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/koneksi.php';
 
+function cf_format_wa(string $raw): string
+{
+    $digits = preg_replace('/\D+/', '', $raw);
+    if ($digits === '') return '-';
+    $rest = preg_replace('/^(62|0)/', '', $digits);
+    if (strlen($rest) < 9 || strlen($rest) > 13) return $raw;
+    return '+62 ' . substr($rest, 0, 3) . '-' . substr($rest, 3, 4) . '-' . substr($rest, 7);
+}
+
+$bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 $pelanggan = [];
+$totalPesanan = $pelangganAktif = $pelangganBaru = 0;
 $dbError = '';
 
 try {
-    $sql = "SELECT id_pelanggan, nama, no_telepon, tanggal_daftar
-            FROM pelanggan
-            ORDER BY id_pelanggan DESC";
+    $rows = $pdo->query(
+        "SELECT pl.id_pelanggan, pl.nama, pl.no_telepon,
+                COUNT(p.id_pesanan) AS total_pesanan,
+                COALESCE(SUM(p.total_harga), 0) AS total_pengeluaran,
+                COALESCE(string_agg(p.kode_pesanan, ' '), '') AS kode_pesanan
+           FROM pelanggan pl
+           LEFT JOIN pesanan p ON p.id_pelanggan = pl.id_pelanggan
+          GROUP BY pl.id_pelanggan, pl.nama, pl.no_telepon
+          ORDER BY COUNT(p.id_pesanan) DESC, pl.id_pelanggan DESC"
+    )->fetchAll(PDO::FETCH_ASSOC);
 
-    $stmt = $pdo->query($sql);
-    $dataDatabase = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $warnaAvatar = ['blue', 'slate', 'sky', 'violet', 'teal', 'indigo'];
-
-    foreach ($dataDatabase as $i => $data) {
+    foreach ($rows as $i => $r) {
+        $totalPesanan += (int) $r['total_pesanan'];
         $pelanggan[] = [
-            'id'           => $data['id_pelanggan'],
-            'nama'         => $data['nama'],
-            'wa'           => $data['no_telepon'],
-            'pesanan'      => 0,
-            'pengeluaran'  => 0,
-            'warna'        => $warnaAvatar[$i % count($warnaAvatar)]
+            'nama'        => (string) $r['nama'],
+            'wa'          => cf_format_wa((string) $r['no_telepon']),
+            'raw'         => preg_replace('/\D+/', '', (string) $r['no_telepon']),
+            'kode'        => (string) $r['kode_pesanan'],
+            'pesanan'     => (int) $r['total_pesanan'],
+            'pengeluaran' => (int) round((float) $r['total_pengeluaran']),
+            'warna'       => $i % 6,
         ];
     }
-
 } catch (PDOException $e) {
-    $dbError = $e->getMessage();
+    error_log($e->getMessage());
+    $dbError = 'Data pelanggan belum dapat dimuat (kode ' . $e->getCode() . ').';
 }
+
+try {
+    // Cek kolom tanggal yang benar-benar ada di database
+    $cek = $pdo->query(
+        "SELECT table_name, column_name FROM information_schema.columns
+          WHERE table_schema = ANY(current_schemas(false))
+            AND table_name IN ('pelanggan', 'pesanan', 'v_nota_header')
+            AND column_name IN ('id_pesanan', 'tanggal_masuk', 'tgl_masuk', 'tanggal_pesanan', 'tanggal_daftar', 'created_at')"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $ada = [];
+    foreach ($cek as $k) $ada[$k['table_name']][$k['column_name']] = true;
+
+    $joinNota = 'pesanan p JOIN v_nota_header v ON v.id_pesanan = p.id_pesanan';
+    $dari = $joinNota;
+    $tgl  = 'v.tanggal_masuk';
+
+    foreach (['tanggal_masuk', 'tgl_masuk', 'tanggal_pesanan', 'created_at'] as $kol) {
+        if (isset($ada['pesanan'][$kol])) {
+            $dari = 'pesanan p';
+            $tgl  = "p.$kol";
+            break;
+        }
+        if (isset($ada['v_nota_header'][$kol], $ada['v_nota_header']['id_pesanan'])) {
+            $tgl = "v.$kol";
+            break;
+        }
+    }
+
+    $pelangganAktif = (int) $pdo->query(
+        "SELECT COUNT(DISTINCT p.id_pelanggan) FROM $dari
+          WHERE $tgl >= NOW() - INTERVAL '30 days'"
+    )->fetchColumn();
+
+    $kolomDaftar = isset($ada['pelanggan']['tanggal_daftar']) ? 'tanggal_daftar'
+        : (isset($ada['pelanggan']['created_at']) ? 'created_at' : null);
+
+    // Tanpa kolom tanggal daftar: dihitung dari pesanan pertama
+    $sqlBaru = $kolomDaftar
+        ? "SELECT COUNT(*) FROM pelanggan WHERE $kolomDaftar >= date_trunc('month', CURRENT_DATE)"
+        : "SELECT COUNT(*) FROM (
+               SELECT p.id_pelanggan FROM $dari
+                WHERE p.id_pelanggan IS NOT NULL
+                GROUP BY p.id_pelanggan
+               HAVING MIN($tgl) >= date_trunc('month', CURRENT_DATE)
+           ) x";
+    $pelangganBaru = (int) $pdo->query($sqlBaru)->fetchColumn();
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    $dbError = 'Statistik pelanggan belum dapat dimuat (kode ' . $e->getCode() . ').';
+}
+
+$total = count($pelanggan);
+$rata  = $total > 0 ? $totalPesanan / $total : 0;
+$flash = (string) ($_GET['status'] ?? '');
+
+$stats = [
+    ['Total Pelanggan', number_format($total, 0, ',', '.'), 'Terdaftar di sistem',
+        '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/>'],
+    ['Pelanggan Aktif', number_format($pelangganAktif, 0, ',', '.'), 'Pesanan dalam 30 hari',
+        '<path d="M21 12a9 9 0 0 1-15 6.7M3 12A9 9 0 0 1 18 5.3M18 2v4h-4M6 22v-4h4M9 12l2 2 4-4"/>'],
+    ['Pelanggan Baru', number_format($pelangganBaru, 0, ',', '.'), 'Pada Bulan ' . $bulan[(int) date('n')],
+        '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>'],
+    ['Rata-Rata Order', number_format($rata, 1, '.', '') . 'x', 'Setiap Akun',
+        '<path d="M5 8h14l1 13H4zM8 10V7a4 4 0 0 1 8 0v3"/>'],
+];
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
-/* Seluruh aturan dibatasi ke halaman pelanggan agar tidak mengubah halaman lain. */
-.customer-figma { width:100%; max-width:1120px; margin:0 auto; color:#17243b; font-family:inherit; }
-.customer-figma * { box-sizing:border-box; }
-.customer-figma .cf-intro { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 18px; }
-.customer-figma .cf-eyebrow { margin:0 0 4px; color:#647a9a; font-size:12px; }
-.customer-figma .cf-heading { margin:0; color:#17243b; font-size:23px; line-height:1.25; font-weight:750; }
-.customer-figma .cf-subtitle { margin:5px 0 0; color:#7184a1; font-size:13px; }
-.customer-figma .cf-add { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 15px; border:0; border-radius:10px; background:#0785f9; color:white; font-size:12px; font-weight:650; cursor:pointer; box-shadow:0 2px 5px #087df022; white-space:nowrap; }
-.customer-figma .cf-add:hover { background:#0674dc; }
-.customer-figma .cf-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:16px; }
-.customer-figma .cf-stat { min-width:0; min-height:98px; padding:14px 15px; border:1px solid #e8eef7; border-radius:13px; background:#fff; box-shadow:0 2px 5px #1d35570a; }
-.customer-figma .cf-stat-top { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#617493; font-size:11px; }
-.customer-figma .cf-stat-icon { display:grid; place-items:center; width:29px; height:29px; flex:none; border-radius:50%; background:#edf6ff; color:#0785f9; font-size:15px; }
-.customer-figma .cf-stat-value { margin-top:2px; font-size:23px; line-height:1.2; font-weight:750; color:#17243b; }
-.customer-figma .cf-stat-note { margin-top:5px; color:#91a2bc; font-size:10px; }
-.customer-figma .cf-panel { overflow:hidden; border:1px solid #e8eef7; border-radius:14px; background:#fff; box-shadow:0 2px 7px #1d35570a; }
-.customer-figma .cf-panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 16px 12px; }
-.customer-figma .cf-panel-title { display:flex; align-items:center; gap:9px; min-width:0; font-size:13px; font-weight:650; color:#25344c; }
-.customer-figma .cf-panel-symbol { display:grid; place-items:center; width:26px; height:26px; border-radius:8px; background:#edf6ff; color:#0785f9; }
-.customer-figma .cf-count { flex:none; padding:4px 8px; border-radius:20px; background:#edf6ff; color:#0877e5; font-size:10px; font-weight:650; }
-.customer-figma .cf-tools { display:grid; grid-template-columns:minmax(180px,1fr) 140px 150px auto; gap:8px; padding:0 16px 14px; }
-.customer-figma .cf-control { display:flex; align-items:center; gap:7px; min-width:0; height:34px; padding:0 10px; border:1px solid #dfe7f1; border-radius:9px; background:#fff; color:#40516c; font-size:11px; }
-.customer-figma .cf-control input,.customer-figma .cf-control select { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#40516c; font:inherit; }
-.customer-figma .cf-control input::placeholder { color:#91a2bc; }
-.customer-figma .cf-export { justify-content:center; cursor:pointer; background:#f5f9ff; white-space:nowrap; }
-.customer-figma .cf-table-wrap { overflow-x:auto; }
-.customer-figma table { width:100%; min-width:570px; border-collapse:collapse; text-align:left; }
-.customer-figma thead { background:#0785f9; color:#fff; }
-.customer-figma th { padding:11px 13px; font-size:10px; font-weight:650; white-space:nowrap; }
-.customer-figma td { padding:10px 13px; border-bottom:1px solid #edf1f6; color:#29364d; font-size:10px; white-space:nowrap; }
-.customer-figma tbody tr:last-child td { border-bottom:0; }
-.customer-figma tbody tr:hover { background:#f8fbff; }
-.customer-figma .cf-person { display:flex; align-items:center; gap:9px; }
-.customer-figma .cf-avatar { display:grid; place-items:center; width:26px; height:26px; flex:none; border-radius:50%; font-size:9px; font-weight:700; }
-.customer-figma .cf-blue { background:#e4f2ff; color:#0877d8; }.customer-figma .cf-slate { background:#e8edf4; color:#52627a; }.customer-figma .cf-sky { background:#e0f3ff; color:#1683bd; }.customer-figma .cf-violet { background:#f1e5ff; color:#9254d8; }.customer-figma .cf-teal { background:#d8fbf2; color:#0d967d; }.customer-figma .cf-indigo { background:#e5eaff; color:#5867d9; }
-.customer-figma .cf-number,.customer-figma .cf-money { text-align:center; }
-.customer-figma .cf-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 15px; border-top:1px solid #edf1f6; background:#fbfcfe; color:#8293ac; font-size:10px; }
-.customer-figma .cf-pages { display:flex; align-items:center; gap:5px; }
-.customer-figma .cf-page { min-width:24px; height:24px; padding:0 7px; border:1px solid #dfe7f1; border-radius:6px; background:#fff; color:#52627a; font-size:10px; cursor:pointer; }
-.customer-figma .cf-page.active { border-color:#0785f9; background:#0785f9; color:#fff; }
-.customer-figma .cf-page:disabled { opacity:.45; cursor:not-allowed; }
-.cf-modal { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:18px; background:#10243d80; }
-.cf-modal.open { display:flex; }
-.cf-modal-card { width:100%; max-width:420px; padding:22px; border-radius:15px; background:#fff; box-shadow:0 18px 55px #10243d35; }
-.cf-modal-card h3 { margin:0 0 14px; font-size:18px; font-weight:700; color:#17243b; }
-.cf-modal-card label { display:block; margin:10px 0; color:#52627a; font-size:12px; }
-.cf-modal-card input { display:block; width:100%; margin-top:5px; padding:9px 10px; border:1px solid #dfe7f1; border-radius:8px; font-size:13px; }
-.cf-modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
-.cf-modal-actions button { padding:9px 13px; border:1px solid #dfe7f1; border-radius:8px; background:white; font-size:12px; cursor:pointer; }
-.cf-modal-actions button:last-child { border-color:#0785f9; background:#0785f9; color:white; }
-.cf-success-overlay { position:fixed; inset:0; z-index:1100; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(9,31,59,.38); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
-.cf-success-overlay.show { display:flex; animation:cfFadeIn .18s ease-out; }
-.cf-success-card { width:100%; max-width:324px; min-height:183px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px 22px; border-radius:11px; background:#fff; text-align:center; box-shadow:0 14px 38px rgba(15,35,60,.16); animation:cfPopIn .2s ease-out; }
-.cf-success-check { display:grid; place-items:center; width:39px; height:39px; margin-bottom:25px; border-radius:50%; background:#0785f9; color:#fff; }
-.cf-success-check svg { width:23px; height:23px; }
-.cf-success-title { margin:0; color:#17243b; font-size:13px; line-height:1.35; font-weight:750; }
-.cf-success-subtitle { margin:2px 0 0; color:#8796ad; font-size:9px; line-height:1.4; }
-@keyframes cfFadeIn { from {opacity:0} to {opacity:1} }
-@keyframes cfPopIn { from {opacity:0;transform:translateY(5px) scale(.97)} to {opacity:1;transform:translateY(0) scale(1)} }
-@media(max-width:900px) { .customer-figma .cf-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .customer-figma .cf-tools { grid-template-columns:minmax(160px,1fr) 1fr; } }
-@media(max-width:560px) { .customer-figma .cf-intro { align-items:flex-start; flex-direction:column; } .customer-figma .cf-heading { font-size:20px; } .customer-figma .cf-stats { gap:9px; } .customer-figma .cf-stat { padding:11px; min-height:90px; } .customer-figma .cf-tools { grid-template-columns:1fr; } .customer-figma .cf-panel-head { align-items:flex-start; } .customer-figma .cf-foot { align-items:flex-start; flex-direction:column; } }
-
-.cf-control select {
-    appearance: none !important;
-    -webkit-appearance: none !important;
-    -moz-appearance: none !important;
-    background-image: none !important;
+.cf-wrap { width:100%; color:#17243b; }
+.cf-wrap * { box-sizing:border-box; }
+.cf-wrap svg { display:block; flex:none; }
+.cf-intro { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; }
+.cf-title { margin:0 0 8px; font-size:28px; line-height:1.2; font-weight:700; color:#0085ff; }
+.cf-subtitle { margin:0; color:#64748b; font-size:17px; }
+.cf-wrap .cf-add { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 16px; border:0; border-radius:10px; background:#0085ff; color:#fff; font:inherit; font-size:14px; font-weight:500; cursor:pointer; white-space:nowrap; }
+.cf-add svg { width:17px; height:17px; }
+.cf-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px; margin-bottom:22px; }
+.cf-stat { padding:22px; border-radius:16px; background:#fff; box-shadow:0 2px 14px rgba(23,36,59,.06); color:#64748b; font-size:14px; }
+.cf-stat-top { display:flex; justify-content:space-between; align-items:flex-start; }
+.cf-wrap .cf-stat-top svg { width:44px; height:44px; padding:11px; border-radius:50%; background:#eef5ff; color:#0b7fe8; }
+.cf-stat b { display:block; margin:-4px 0 14px; color:#17243b; font-size:30px; line-height:1.2; }
+.cf-panel { overflow:hidden; border-radius:16px; background:#fff; box-shadow:0 2px 14px rgba(23,36,59,.06); }
+.cf-panel-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:26px 40px 18px 28px; }
+.cf-panel-title { display:flex; align-items:center; gap:13px; font-size:16px; line-height:1.4; font-weight:500; color:#1f2a3d; }
+.cf-symbol { display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:50%; background:#eef5ff; color:#0b7fe8; }
+.cf-symbol svg { width:22px; height:22px; }
+.cf-count { padding:6px 12px; border-radius:20px; background:#eaf3ff; color:#0b7fe8; font-size:13px; font-weight:600; }
+.cf-tools { display:grid; grid-template-columns:minmax(200px,1fr) 191px 208px 110px; gap:16px; padding:0 40px 30px 28px; }
+.cf-wrap .cf-control { width:100%; min-width:0; height:48px; padding:0 14px; border:1px solid #dfe7f1; border-radius:12px; background-color:#fff; color:#52627a; font:inherit; font-size:15px; }
+.cf-wrap select.cf-control { -webkit-appearance:none; appearance:none; padding-right:40px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352627a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; }
+.cf-wrap .cf-export { display:flex; align-items:center; justify-content:center; gap:8px; background:#f3f8ff; cursor:pointer; color:#2b3a52; }
+.cf-export svg { width:16px; height:16px; }
+.cf-wrap .cf-search { padding-left:44px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-5-5'/%3E%3C/svg%3E") no-repeat 16px center / 18px; }
+.cf-table-wrap { overflow-x:auto; }
+.cf-wrap .cf-table { width:100%; min-width:720px; table-layout:fixed; border-collapse:separate; border-spacing:0; }
+.cf-wrap .cf-table th { height:60px; padding:0 16px; background:#0085ff; color:#fff; font-size:16px; font-weight:600; text-align:center; }
+.cf-table th:first-child { border-top-left-radius:16px; }
+.cf-table th:last-child { border-top-right-radius:16px; }
+.cf-wrap .cf-table td { height:82px; padding:0 16px; border-bottom:1px solid #eef2f7; font-size:15px; text-align:center; }
+.cf-table th:nth-child(1) { width:29.5%; }
+.cf-table th:nth-child(2) { width:22%; }
+.cf-table th:nth-child(3) { width:24%; }
+.cf-table th:nth-child(4) { width:24.5%; }
+/* Posisi avatar + nama mengikuti desain: menjorok dari tepi kiri */
+.cf-wrap .cf-table td:first-child { padding:0; text-align:left; }
+.cf-table tbody tr:hover { background:#f8fbff; }
+.cf-person { display:flex; align-items:center; gap:14px; padding-left:21%; }
+.cf-avatar { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:50%; font-size:13px; font-weight:700; }
+.cf-av-0 { background:#1579d0; color:#fff; }
+.cf-av-1 { background:#e5e9f0; color:#475569; }
+.cf-av-2 { background:#e1f1fc; color:#0b6fa8; }
+.cf-av-3 { background:#f3e8ff; color:#7e22ce; }
+.cf-av-4 { background:#d5f8ee; color:#0f766e; }
+.cf-av-5 { background:#e5e9ff; color:#4338ca; }
+.cf-wrap .cf-table td.cf-empty { text-align:center; color:#91a2bc; }
+.cf-foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:20px 28px; background:#fafcff; color:#64748b; font-size:14px; }
+.cf-foot b { color:#17243b; }
+.cf-pages, #cfPageNumbers { display:flex; gap:8px; }
+.cf-wrap .cf-page { min-width:42px; height:42px; padding:0 16px; border:1px solid #e1e8f1; border-radius:10px; background:#fff; color:#3b4a63; font:inherit; cursor:pointer; }
+.cf-wrap .cf-page.active { background:#0085ff; color:#fff; font-weight:600; }
+.cf-wrap .cf-page:disabled { color:#a9b5c7; background:#fafbfd; cursor:not-allowed; }
+.cf-alert { margin-bottom:18px; padding:12px 16px; border:1px solid #fecaca; border-radius:12px; background:#fef2f2; color:#b91c1c; }
+.cf-wrap.cf-modal { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(16,36,61,.5); }
+.cf-wrap.cf-modal.open { display:flex; }
+.cf-card { width:100%; max-width:420px; padding:24px; border-radius:16px; background:#fff; }
+.cf-card h3 { margin:0 0 14px; font-size:18px; font-weight:700; }
+.cf-card label { display:block; margin:12px 0; color:#52627a; font-size:13px; }
+.cf-wrap .cf-card .cf-control { display:block; margin-top:6px; }
+.cf-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+.cf-wrap .cf-actions button { padding:10px 16px; border:1px solid #dfe7f1; border-radius:10px; background:#fff; cursor:pointer; }
+.cf-wrap .cf-actions button[type=submit] { background:#0085ff; border-color:#0085ff; color:#fff; }
+.cf-notice { text-align:center; max-width:340px; }
+@media (max-width:1100px) {
+    .cf-stats, .cf-tools { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .cf-search { grid-column:1 / -1; }
 }
-
-/* Penyesuaian ukuran tampilan halaman pelanggan */
-.customer-figma {
-    max-width: 100%;
+@media (max-width:600px) {
+    .cf-intro { flex-direction:column; align-items:flex-start; }
+    .cf-stats { gap:12px; }
+    .cf-tools { grid-template-columns:1fr; }
 }
-
-.customer-figma .cf-eyebrow {
-    font-size: 13px;
-}
-
-.customer-figma .cf-heading {
-    font-size: 26px;
-}
-
-.customer-figma .cf-subtitle {
-    font-size: 15px;
-}
-
-.customer-figma .cf-add {
-    font-size: 14px;
-    padding: 12px 18px;
-}
-
-.customer-figma .cf-stats {
-    gap: 16px;
-}
-
-.customer-figma .cf-stat {
-    min-height: 115px;
-    padding: 17px;
-}
-
-.customer-figma .cf-stat-top {
-    font-size: 13px;
-}
-
-.customer-figma .cf-stat-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-}
-
-.customer-figma .cf-stat-value {
-    font-size: 26px;
-}
-
-.customer-figma .cf-stat-note {
-    font-size: 12px;
-}
-
-.customer-figma .cf-panel-title {
-    font-size: 15px;
-}
-
-.customer-figma .cf-count {
-    font-size: 11px;
-}
-
-.customer-figma .cf-tools {
-    grid-template-columns: minmax(180px, 1fr) 160px 170px auto;
-    gap: 10px;
-}
-
-.customer-figma .cf-control {
-    height: 40px;
-    font-size: 13px;
-}
-
-.customer-figma th {
-    padding: 13px 15px;
-    font-size: 12px;
-}
-
-.customer-figma td {
-    padding: 12px 15px;
-    font-size: 12px;
-}
-
-.customer-figma .cf-foot {
-    font-size: 12px;
-}
-
-.customer-figma .cf-page {
-    min-width: 28px;
-    height: 28px;
-    font-size: 12px;
-}
-
-.customer-figma table thead tr th:first-child {
-    border-top-left-radius:15px;
-}
-
-.customer-figma table thead tr th:last-child {
-    border-top-right-radius: 15px;
-}
-
-/* Icon panah dropdown ke bawah */
-.customer-figma .cf-control:has(select) {
-    position: relative;
-}
-
-.customer-figma .cf-control:has(select)::after {
-    content: "";
-    position: absolute;
-    right: 16px;
-    top: 50%;
-    width: 7px;
-    height: 7px;    
-    border-right: 1.5px solid #64748b;
-    border-bottom: 1.5px solid #64748b;
-    transform: translateY(-70%) rotate(45deg);
-    pointer-events: none;
-}
-
-.customer-figma .cf-control select {
-    padding-right: 35px !important;
-    appearance: none !important;
-    -webkit-appearance: none !important;
-}
-
-.customer-figma table tbody td {
-    padding-top: 18px !important;
-    padding-bottom: 18px !important;
-}
-
-.customer-figma table tbody td {
-    font-size: 13px !important;
-}
-
-/* Wrapper input dan ikon */
-.cf-input-icon {
-    position: relative !important;
-    display: block !important;
-    width: 100% !important;
-}
-
-/* Ukuran ikon jangan sampai membesar */
-.cf-input-icon svg {
-    position: absolute !important;
-    left: 12px !important;
-    top: 50% !important;
-    transform: translateY(-50%) !important;
-
-    width: 18px !important;
-    height: 18px !important;
-    min-width: 18px !important;
-    max-width: 18px !important;
-
-    display: block !important;
-    color: #64748b !important;
-    pointer-events: none !important;
-}
-
-/* Input tetap memenuhi kotak */
-.cf-input-icon input {
-    display: block !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    padding-left: 40px !important;
-}
-
-.cf-page:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.cf-page.active {
-    background: #0d84f5;
-    color: white;
-    border-color: #0d84f5;
-}
-
 </style>
 
-<div class="customer-figma">
+<div class="cf-wrap">
     <section class="cf-intro">
         <div>
-            <p class="cf-eyebrow">Manajemen Data</p>
-            <h1 class="cf-heading">Pelanggan</h1>
+            <h1 class="cf-title">Daftar Pelanggan</h1>
             <p class="cf-subtitle">Kelola data pelanggan dan riwayat pesanan pelanggan Fast Wash</p>
         </div>
-        <button class="cf-add" type="button" onclick="cfOpenModal()">＋ Tambah Pelanggan</button>
+        <button class="cf-add" type="button" onclick="cfModal(true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg>Tambah Pelanggan</button>
     </section>
 
-    <section class="cf-stats" aria-label="Ringkasan pelanggan">
-        <article class="cf-stat"><div class="cf-stat-top"><span>Total Pelanggan</span><svg xmlns="http://www.w3.org/2000/svg" width="1.25em" height="1em" viewBox="0 0 640 512">
-	<path d="M0 0h640v512H0z" fill="none" />
-	<path fill="currentColor" d="M96 128a128 128 0 1 1 256 0a128 128 0 1 1-256 0M0 482.3C0 383.8 79.8 304 178.3 304h91.4c98.5 0 178.3 79.8 178.3 178.3c0 16.4-13.3 29.7-29.7 29.7H29.7C13.3 512 0 498.7 0 482.3M609.3 512H471.5c5.4-9.4 8.6-20.3 8.6-32v-8c0-60.7-27.1-115.2-69.8-151.8c2.4-.1 4.7-.2 7.1-.2h61.4c89 0 161.2 72.2 161.2 161.3c0 17-13.8 30.7-30.7 30.7M432 256c-31 0-59-12.6-79.3-32.9c19.7-26.6 31.3-59.5 31.3-95.1c0-26.8-6.6-52.1-18.3-74.3C384.3 40.1 407.2 32 432 32c61.9 0 112 50.1 112 112s-50.1 112-112 112" />
-</svg>
-</div><div class="cf-stat-value">142</div><div class="cf-stat-note">Terdaftar di sistem</div></article>
-        <article class="cf-stat"><div class="cf-stat-top"><span>Pelanggan Aktif</span><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
-	<path d="M0 0h24v24H0z" fill="none" />
-	<path fill="currentColor" fill-rule="evenodd" d="M7.625 19.577q-3.746-2.163-4.357-5.624l-.707.795q-.1.112-.234.177t-.283.074t-.29-.04t-.252-.148q-.055-.05-.1-.108q-.045-.059-.077-.126q-.032-.066-.051-.138q-.018-.071-.023-.145q-.004-.074.006-.147t.034-.143t.062-.133q.037-.064.086-.119l1.741-1.959q.081-.986.369-2.058Q5.286 3.25 12 3.25q.074 0 .146.014q.073.015.141.043t.13.069t.113.094q.053.052.094.113t.069.13t.043.141t.014.146q0 .149-.057.287t-.163.243t-.243.163q-.138.057-.287.057q-5.563 0-7.003 5.374q-.214.8-.29 1.543l1.854 2.085q.049.055.086.119q.037.063.062.133q.024.07.034.143t.006.147t-.023.145t-.051.138t-.077.126t-.1.108q-.111.099-.252.148t-.29.04t-.283-.074t-.234-.177l-.566-.637q.669 2.532 3.502 4.168q.129.074.22.192t.129.263q.039.144.02.292q-.02.148-.095.277q-.036.064-.085.12t-.107.1t-.125.078q-.067.032-.138.051q-.071.02-.145.024q-.074.005-.147-.004t-.143-.034t-.134-.061m13.195-7.37q-.081.986-.369 2.058Q18.714 20.75 12 20.75q-.074 0-.146-.014q-.073-.015-.141-.043t-.13-.069t-.113-.094q-.053-.052-.094-.113t-.069-.13t-.043-.141T11.25 20q0-.149.057-.287t.163-.243t.243-.163q.138-.057.287-.057q5.563 0 7.003-5.374q.214-.8.29-1.543l-1.854-2.085q-.049-.055-.086-.119q-.037-.063-.062-.133q-.024-.07-.034-.143t-.006-.147q.005-.074.023-.145q.019-.072.051-.138t.077-.126q.045-.058.1-.108q.111-.099.252-.148t.29-.04t.283.074t.234.177l.566.637q-.669-2.532-3.502-4.168q-.129-.074-.22-.192t-.129-.263q-.039-.144-.02-.292q.02-.148.095-.277q.074-.129.192-.22t.263-.129t.292-.02q.148.02.277.095q3.746 2.163 4.357 5.624l.707-.795q.1-.112.234-.177t.283-.074t.29.04t.252.148q.055.05.1.108q.045.059.077.126q.032.066.051.138q.018.071.023.145q.004.074-.006.147t-.034.143q-.025.07-.062.133q-.037.064-.086.119zm-9.604 1.198L9.53 11.72q-.052-.053-.113-.094t-.13-.069t-.141-.043T9 11.5t-.146.014q-.073.015-.141.043t-.13.069t-.113.094q-.106.105-.163.243t-.057.287t.057.287t.163.243l2.25 2.25q.105.106.243.163t.287.057t.287-.057t.243-.163q.017-.016.032-.034l3.75-4.25q.049-.055.086-.119q.038-.064.061-.134q.024-.07.034-.143t.006-.147t-.024-.145t-.051-.138q-.033-.066-.078-.125q-.044-.059-.1-.107q-.055-.049-.119-.086q-.064-.038-.134-.061q-.07-.024-.143-.034t-.147-.006t-.145.024t-.138.051q-.066.033-.125.078q-.059.044-.107.1z" />
-</svg>
-</div><div class="cf-stat-value">98</div><div class="cf-stat-note">Pesanan dalam 30 hari</div></article>
-        <article class="cf-stat"><div class="cf-stat-top"><span>Pelanggan Baru</span><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
-	<path d="M0 0h24v24H0z" fill="none" />
-	<path fill="currentColor" d="M13 8c0-2.21-1.79-4-4-4S5 5.79 5 8s1.79 4 4 4s4-1.79 4-4m-2 0c0 1.1-.9 2-2 2s-2-.9-2-2s.9-2 2-2s2 .9 2 2M1 18v2h16v-2c0-2.66-5.33-4-8-4s-8 1.34-8 4m2 0c.2-.71 3.3-2 6-2c2.69 0 5.78 1.28 6 2zm17-3v-3h3v-2h-3V7h-2v3h-3v2h3v3z" />
-</svg>
-</div><div class="cf-stat-value">14</div><div class="cf-stat-note">Pada Bulan September</div></article>
-        <article class="cf-stat"><div class="cf-stat-top"><span>Rata-Rata Order</span><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
-	<path d="M0 0h24v24H0z" fill="none" />
-	<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-		<path d="M3.977 9.84A2 2 0 0 1 5.971 8h12.058a2 2 0 0 1 1.994 1.84l.803 10A2 2 0 0 1 18.833 22H5.167a2 2 0 0 1-1.993-2.16z" />
-		<path d="M16 11V6a4 4 0 0 0-4-4v0a4 4 0 0 0-4 4v5" />
-	</g>
-</svg>
-</div><div class="cf-stat-value">3.8x</div><div class="cf-stat-note">Setiap Akun</div></article>
+    <?php if ($dbError !== ''): ?>
+        <div class="cf-alert"><?= htmlspecialchars($dbError) ?></div>
+    <?php endif; ?>
+
+    <section class="cf-stats">
+        <?php foreach ($stats as [$label, $nilai, $ket, $icon]): ?>
+            <article class="cf-stat">
+                <div class="cf-stat-top">
+                    <span><?= $label ?></span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><?= $icon ?></svg>
+                </div>
+                <b><?= $nilai ?></b>
+                <span><?= $ket ?></span>
+            </article>
+        <?php endforeach; ?>
     </section>
 
     <section class="cf-panel">
         <div class="cf-panel-head">
-            <div class="cf-panel-title"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" id="Contacts--Streamline-Outlined-Material" height="24" width="24">
-  <desc>
-    Contacts Streamline Icon: https://streamlinehq.com
-  </desc>
-  <path fill="#000000" d="M3.59999 23v-1.5H20.4v1.5H3.59999Zm0 -20.5V1H20.4v1.5H3.59999ZM12 12.9c0.8333 0 1.5333 -0.28335 2.1 -0.85 0.56665 -0.56665 0.85 -1.26665 0.85 -2.1s-0.28335 -1.53335 -0.85 -2.1C13.5333 7.28335 12.8333 7 12 7c-0.83335 0 -1.53335 0.28335 -2.1 0.85 -0.5667 0.56665 -0.85 1.26665 -0.85 2.1s0.2833 1.53335 0.85 2.1c0.56665 0.56665 1.26665 0.85 2.1 0.85ZM3.29999 20c-0.4 0 -0.75 -0.15 -1.05 -0.45 -0.3 -0.3 -0.45 -0.65 -0.45 -1.05V5.5c0 -0.43335 0.15 -0.791665 0.45 -1.075 0.3 -0.283335 0.65 -0.425 1.05 -0.425H20.7c0.4 0 0.75 0.15 1.05 0.45 0.3 0.3 0.45 0.65 0.45 1.05v13c0 0.4 -0.15 0.75 -0.45 1.05 -0.3 0.3 -0.65 0.45 -1.05 0.45H3.29999ZM5.5 18.5c0.85 -1.05 1.8583 -1.8375 3.025 -2.3625 1.16665 -0.525 2.3208 -0.7875 3.4625 -0.7875 1.14165 0 2.3083 0.2625 3.5 0.7875C16.67915 16.6625 17.6833 17.45 18.5 18.5h2.2V5.5H3.29999v13H5.5Zm2.35 0h8.35c-0.5167 -0.5 -1.12085 -0.9 -1.8125 -1.2 -0.6917 -0.3 -1.4875 -0.45 -2.3875 -0.45 -0.9 0 -1.6875 0.15 -2.3625 0.45 -0.675 0.3 -1.27085 0.7 -1.7875 1.2Zm4.154 -7.1c-0.4027 0 -0.7415 -0.14165 -1.0165 -0.425 -0.275 -0.28335 -0.4125 -0.625 -0.4125 -1.025 0 -0.4 0.13615 -0.74165 0.4085 -1.025 0.2723 -0.28335 0.6098 -0.425 1.0125 -0.425 0.40265 0 0.7415 0.14165 1.0165 0.425 0.275 0.28335 0.4125 0.625 0.4125 1.025 0 0.4 -0.1362 0.74165 -0.4085 1.025 -0.27235 0.28335 -0.60985 0.425 -1.0125 0.425Z" stroke-width="0.5"></path>
-</svg><span>Daftar jumlah pesanan dan rekap transaksi pelanggan</span></div>
-            <span class="cf-count">142 profil aktif</span>
+            <div class="cf-panel-title">
+                <span class="cf-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14M5 22h14"/><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="10.5" r="2.3"/><path d="M8 17a4 4 0 0 1 8 0"/></svg></span>
+                Daftar jumlah pesanan dan rekap transaksi pelanggan
+            </div>
+            <span class="cf-count"><?= number_format($total, 0, ',', '.') ?> profil aktif</span>
         </div>
+
         <div class="cf-tools">
-            <label class="cf-control"><span>⌕</span><input id="cfSearch" type="search" placeholder="Cari Nama Pelanggan / Kode Pesanan"><span></span></label>
-            
-
-<label class="cf-control">
-    <select id="cfOrder" style="appearance:none; -webkit-appearance:none; -moz-appearance:none; background-image:none;">
-        <option value="">Total Pesanan</option>
-        <option value="desc">Terbanyak</option>
-        <option value="asc">Paling sedikit</option>
-    </select>
-    <span></span>
-</label>
-
-<label class="cf-control">
-    <select id="cfSpend" style="appearance:none; -webkit-appearance:none; -moz-appearance:none; background-image:none;">
-        <option value="">Total Pengeluaran</option>
-        <option value="desc">Terbesar</option>
-        <option value="asc">Terkecil</option>
-    </select>
-    <span></span>
-</label>
-            <button class="cf-control cf-export" type="button" onclick="cfExport()"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
-	<path d="M0 0h24v24H0z" fill="none" />
-	<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15V3m0 12l-4-4m4 4l4-4M2 17l.621 2.485A2 2 0 0 0 4.561 21h14.877a2 2 0 0 0 1.94-1.515L22 17" />
-</svg>
- Export</button>
+            <input class="cf-control cf-search" id="cfSearch" type="search" placeholder="Cari Nama Pelanggan / Kode Pesanan" autocomplete="off">
+            <select class="cf-control" id="cfOrder" aria-label="Urutkan total pesanan">
+                <option value="">Total Pesanan</option>
+                <option value="desc">Terbanyak</option>
+                <option value="asc">Paling sedikit</option>
+            </select>
+            <select class="cf-control" id="cfSpend" aria-label="Urutkan total pengeluaran">
+                <option value="">Total Pengeluaran</option>
+                <option value="desc">Terbesar</option>
+                <option value="asc">Terkecil</option>
+            </select>
+            <button class="cf-control cf-export" type="button" onclick="cfExport()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Export</button>
         </div>
+
         <div class="cf-table-wrap">
-            <table>
-                <thead><tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th class="cf-number">Total Pesanan</th><th class="cf-money">Total Pengeluaran</th></tr></thead>
+            <table class="cf-table">
+                <thead>
+                    <tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th>Total Pesanan</th><th>Total Pengeluaran</th></tr>
+                </thead>
                 <tbody id="cfRows"></tbody>
             </table>
+        </div>
+
         <div class="cf-foot">
-    <span id="cfInfo">Menampilkan 0 dari 0 pelanggan</span>
-
-    <div class="cf-pages">
-        <button class="cf-page" id="cfPrev" type="button"
-                onclick="cfChangePage(-1)">
-            Sebelumnya
-        </button>
-
-        <div id="cfPageNumbers" style="display:flex; gap:6px;"></div>
-
-        <button class="cf-page" id="cfNext" type="button"
-                onclick="cfChangePage(1)">
-            Berikutnya
-        </button>
-    </div>
-</div>
+            <span id="cfInfo"></span>
+            <div class="cf-pages">
+                <button class="cf-page" id="cfPrev" type="button">Sebelumnya</button>
+                <div id="cfPageNumbers"></div>
+                <button class="cf-page" id="cfNext" type="button">Berikutnya</button>
+            </div>
+        </div>
     </section>
 </div>
 
-<div class="cf-modal" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfModalTitle">
-    <div class="cf-modal-card">
-        <h3 id="cfModalTitle">Tambah Pelanggan</h3>
-        <form id="cfForm" action="../pelanggan/proses_tambah" method="POST">
-             <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-          <!-- Nama Pelanggan -->
-<label>
-    <span class="cf-label-text">Nama Pelanggan</span>
-
-    <div class="cf-input-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <g fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="7" r="5" />
-                <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M17 14h.352a3 3 0 0 1 2.976 2.628l.391 3.124A2 2 0 0 1 18.734 22H5.266a2 2 0 0 1-1.985-2.248l.39-3.124A3 3 0 0 1 6.649 14H7" />
-            </g>
-        </svg>
-
-        <input
-        id="cfName"
-        name="nama"
-        type="text"
-        required
-           placeholder="Masukkan nama pelanggan"
->
-    </div>
-</label>
-
-
-<!-- Nomor WhatsApp -->
-<label>
-    <span class="cf-label-text">Nomor WhatsApp</span>
-
-    <div class="cf-input-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-            <path d="M0 0h24v24H0z" fill="none" />
-            <path fill="currentColor"
-                d="M6.62 10.79c1.44 2.83 3.76 5.15 6.59 6.59l2.2-2.2c.28-.28.67-.36 1.02-.25c1.12.37 2.32.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57c.11.35.03.74-.25 1.02z" />
-        </svg>
-
-        <input
-    id="cfPhone"
-    name="no_telepon"
-        type="text"
-        required
-           placeholder="+62 ..."
->
-    </div>
-</label>
-            <div class="cf-modal-actions"><button type="button" onclick="cfCloseModal()">Batal</button><button type="submit">Simpan</button></div>
-        </form>
-    </div>
+<div class="cf-wrap cf-modal" id="cfModal" role="dialog" aria-modal="true">
+    <form class="cf-card" action="../pelanggan/proses_tambah" method="POST">
+        <h3>Tambah Pelanggan</h3>
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+        <label>Nama Pelanggan
+            <input class="cf-control" id="cfName" name="nama" required maxlength="100" placeholder="Masukkan nama pelanggan">
+        </label>
+        <label>Nomor WhatsApp
+            <input class="cf-control" name="no_telepon" inputmode="tel" required maxlength="20" placeholder="+62 ...">
+        </label>
+        <div class="cf-actions">
+            <button type="button" onclick="cfModal(false)">Batal</button>
+            <button type="submit">Simpan</button>
+        </div>
+    </form>
 </div>
 
-<div class="cf-success-overlay" id="cfSuccess" role="status" aria-live="polite">
-    <div class="cf-success-card">
-        <span class="cf-success-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.2 4.2L19 6.8"/></svg>
-        </span>
-        <p class="cf-success-title">Pelanggan berhasil ditambahkan</p>
-        <p class="cf-success-subtitle">data pelanggan tersimpan pada daftar pelanggan</p>
-    </div>
+<div class="cf-wrap cf-modal" id="cfNotice" role="status">
+    <div class="cf-card cf-notice"><h3 id="cfNoticeText"></h3></div>
 </div>
 
 <script>
-const cfCustomers = <?= json_encode($pelanggan, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-let cfPage = 1;
-const cfPerPage = 5;
-const cfMoney = n => 'Rp ' + Number(n).toLocaleString('id-ID');
-const cfEsc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function cfFiltered() {
-    const q = document.getElementById('cfSearch').value.toLowerCase().trim();
-    let rows = cfCustomers.filter(c => (c.nama + ' ' + c.no_telepon).toLowerCase().includes(q));
-    const order = document.getElementById('cfOrder').value;
-    const spend = document.getElementById('cfSpend').value;
-    if (order) rows.sort((a,b) => order === 'desc' ? b.pesanan-a.pesanan : a.pesanan-b.pesanan);
-    if (spend) rows.sort((a,b) => spend === 'desc' ? b.pengeluaran-a.pengeluaran : a.pengeluaran-b.pengeluaran);
-    return rows;
-}
-function cfRender() {
-    const rows = cfFiltered();
-    const pages = Math.max(1, Math.ceil(rows.length / cfPerPage));
-    cfPage = Math.min(cfPage, pages);
-    const visible = rows.slice((cfPage-1)*cfPerPage, cfPage*cfPerPage);
-    document.getElementById('cfRows').innerHTML = visible.length ? visible.map(c => {
-        const initials = c.nama.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-        return `<tr><td><div class="cf-person"><span class="cf-avatar cf-${c.warna}">${cfEsc(initials)}</span><span>${cfEsc(c.nama)}</span></div></td><td>${cfEsc(c.wa)}</td><td class="cf-number">${c.pesanan} Pesanan</td><td class="cf-money">${cfMoney(c.pengeluaran)}</td></tr>`;
-    }).join('') : '<tr><td colspan="4" style="text-align:center;padding:24px;color:#91a2bc">Data pelanggan tidak ditemukan</td></tr>';
-    document.getElementById('cfInfo').textContent = `Menampilkan ${visible.length} dari ${rows.length === 6 ? 142 : rows.length} pelanggan`;
-    document.getElementById('cfPage1').textContent = cfPage;
-    document.getElementById('cfPrev').disabled = cfPage === 1;
-    document.getElementById('cfNext').disabled = cfPage >= pages;
-}
-function cfChangePage(n) { cfPage += n; cfRender(); }
-function cfOpenModal() { document.getElementById('cfModal').classList.add('open'); document.getElementById('cfName').focus(); }
-function cfCloseModal() { document.getElementById('cfModal').classList.remove('open'); }
-document.getElementById('cfSearch').addEventListener('input', () => { cfPage=1; cfRender(); });
-document.getElementById('cfOrder').addEventListener('change', () => { cfPage=1; cfRender(); });
-document.getElementById('cfSpend').addEventListener('change', () => { cfPage=1; cfRender(); });
-let cfSuccessTimer;
-function cfShowSuccess() {
-    const success = document.getElementById('cfSuccess');
-    success.classList.add('show');
-    clearTimeout(cfSuccessTimer);
-    cfSuccessTimer = setTimeout(() => success.classList.remove('show'), 2300);
-}
+(function () {
+    const customers = <?= json_encode($pelanggan, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const flash = <?= json_encode($flash, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    let page = 1;
+    const perPage = 6;
 
-document.getElementById('cfModal').addEventListener('click', e => { if(e.target.id==='cfModal') cfCloseModal(); });
-function cfExport() {
-    const lines = [['Nama Pelanggan','Nomor WhatsApp','Total Pesanan','Total Pengeluaran'], ...cfFiltered().map(c=>[c.nama,c.wa,c.pesanan,c.pengeluaran])];
-    const csv = lines.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
-    const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
-    const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='data-pelanggan.csv'; a.click(); URL.revokeObjectURL(a.href);
-}
-cfRender();
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+    function filtered() {
+        const q = $('cfSearch').value.toLowerCase().trim();
+        const rows = customers.filter(c => [c.nama, c.wa, c.raw, c.kode].join(' ').toLowerCase().includes(q));
+        const order = $('cfOrder').value;
+        const spend = $('cfSpend').value;
+        const key = order ? 'pesanan' : 'pengeluaran';
+        const dir = order || spend;
+        if (dir) rows.sort((a, b) => dir === 'desc' ? b[key] - a[key] : a[key] - b[key]);
+        return rows;
+    }
+
+    function render() {
+        const rows = filtered();
+        const pages = Math.max(1, Math.ceil(rows.length / perPage));
+        page = Math.min(Math.max(page, 1), pages);
+        const visible = rows.slice((page - 1) * perPage, page * perPage);
+
+        $('cfRows').innerHTML = visible.map(c => {
+            const initials = c.nama.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+            return `<tr>
+                <td><div class="cf-person"><span class="cf-avatar cf-av-${c.warna}">${esc(initials)}</span>${esc(c.nama)}</div></td>
+                <td>${esc(c.wa)}</td>
+                <td>${c.pesanan} Pesanan</td>
+                <td>Rp ${c.pengeluaran.toLocaleString('id-ID')}</td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="4" class="cf-empty">Data pelanggan tidak ditemukan</td></tr>';
+
+        $('cfInfo').innerHTML = `Menampilkan <b>${visible.length}</b> dari <b>${rows.length}</b> pelanggan`;
+        $('cfPrev').disabled = page <= 1;
+        $('cfNext').disabled = page >= pages;
+
+        const start = Math.max(1, Math.min(page - 1, pages - 2));
+        const box = $('cfPageNumbers');
+        box.innerHTML = '';
+        for (let p = start; p <= Math.min(pages, start + 2); p++) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'cf-page' + (p === page ? ' active' : '');
+            b.textContent = p;
+            b.onclick = () => { page = p; render(); };
+            box.appendChild(b);
+        }
+    }
+
+    const reset = () => { page = 1; render(); };
+    $('cfPrev').onclick = () => { page--; render(); };
+    $('cfNext').onclick = () => { page++; render(); };
+    $('cfSearch').oninput = reset;
+    $('cfOrder').onchange = () => { $('cfSpend').value = ''; reset(); };
+    $('cfSpend').onchange = () => { $('cfOrder').value = ''; reset(); };
+
+    window.cfModal = open => {
+        $('cfModal').classList.toggle('open', open);
+        if (open) $('cfName').focus();
+    };
+    $('cfModal').onclick = e => { if (e.target.id === 'cfModal') cfModal(false); };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') cfModal(false); });
+
+    window.cfExport = () => {
+        const lines = [['Nama Pelanggan', 'Nomor WhatsApp', 'Total Pesanan', 'Total Pengeluaran'],
+            ...filtered().map(c => [c.nama, c.wa, c.pesanan, c.pengeluaran])];
+        const csv = lines.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = 'data-pelanggan.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    };
+
+    const notices = {
+        success: 'Pelanggan berhasil ditambahkan',
+        duplicate: 'Nomor WhatsApp sudah terdaftar',
+        invalid: 'Nama dan nomor WhatsApp wajib diisi',
+        error: 'Data pelanggan gagal disimpan, coba lagi'
+    };
+
+    render();
+
+    if (Object.hasOwn(notices, flash)) {
+        $('cfNoticeText').textContent = notices[flash];
+        $('cfNotice').classList.add('open');
+        setTimeout(() => $('cfNotice').classList.remove('open'), 2300);
+        history.replaceState(null, '', location.pathname);
+    }
+})();
 </script>
 
-<script>
-
-    let cfCurrentPage = 1;
-    const cfPerPage = 6;
-
-    const cfTable = document.querySelector('.customer-figma table');
-    const cfTbody = cfTable ? cfTable.querySelector('tbody') : null;
-
-    const cfRows = cfTbody
-        ? Array.from(cfTbody.querySelectorAll('tr'))
-        : [];
-
-    const cfTotalData = cfRows.length;
-    const cfTotalPages = Math.ceil(cfTotalData / cfPerPage);
-
-    function cfChangePage(direction) {
-        cfCurrentPage += direction;
-
-        if (cfCurrentPage < 1) {
-            cfCurrentPage = 1;
-        }
-
-        if (cfCurrentPage > cfTotalPages) {
-            cfCurrentPage = cfTotalPages;
-        }
-
-        cfRenderPagination();
-    }
-
-    function cfGoToPage(page) {
-        cfCurrentPage = page;
-        cfRenderPagination();
-    }
-
-    function cfRenderPagination() {
-        if (!cfTbody) return;
-
-        const startIndex = (cfCurrentPage - 1) * cfPerPage;
-        const endIndex = startIndex + cfPerPage;
-
-        cfRows.forEach((row, index) => {
-            row.style.display =
-                index >= startIndex && index < endIndex ? '' : 'none';
-        });
-
-        const startData = cfTotalData === 0 ? 0 : startIndex + 1;
-        const endData = Math.min(startIndex + cfPerPage, cfTotalData);
-
-        const cfInfo = document.getElementById('cfInfo');
-
-        if (cfInfo) {
-            cfInfo.textContent =
-                `Menampilkan ${startData}-${endData} dari ${cfTotalData} pelanggan`;
-        }
-
-        const cfPrev = document.getElementById('cfPrev');
-        const cfNext = document.getElementById('cfNext');
-
-        if (cfPrev) {
-            cfPrev.disabled = cfCurrentPage === 1;
-        }
-
-        if (cfNext) {
-            cfNext.disabled =
-                cfCurrentPage === cfTotalPages || cfTotalPages === 0;
-        }
-
-        const cfPageNumbers = document.getElementById('cfPageNumbers');
-
-        if (!cfPageNumbers) return;
-
-        cfPageNumbers.innerHTML = '';
-
-        let startPage = Math.max(1, cfCurrentPage - 1);
-        let endPage = Math.min(cfTotalPages, startPage + 2);
-
-        if (endPage - startPage < 2) {
-            startPage = Math.max(1, endPage - 2);
-        }
-
-        for (let page = startPage; page <= endPage; page++) {
-            const button = document.createElement('button');
-
-            button.type = 'button';
-            button.textContent = page;
-            button.className = 'cf-page';
-
-            if (page === cfCurrentPage) {
-                button.classList.add('active');
-            }
-
-            button.addEventListener('click', function () {
-                cfGoToPage(page);
-            });
-
-            cfPageNumbers.appendChild(button);
-        }
-    }
-
-    cfRenderPagination();
-</script>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>  
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>
