@@ -1,10 +1,19 @@
 FROM php:8.3-apache-bookworm
 
-# Update & upgrade paket keamanan OS + install ekstensi dan driver PostgreSQL untuk PDO
+# Update & upgrade paket keamanan OS + install ekstensi PostgreSQL, GD, dan Mbstring (untuk Dompdf) + Composer
 RUN apt-get update && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends libpq-dev \
-    && docker-php-ext-install pdo pdo_pgsql \
+    && apt-get install -y --no-install-recommends \
+        libpq-dev \
+        libpng-dev \
+        libjpeg62-turbo-dev \
+        libfreetype6-dev \
+        libonig-dev \
+        unzip \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo pdo_pgsql gd mbstring \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Gunakan php.ini-production & sembunyikan informasi versi PHP/Apache dari header publik
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
@@ -22,6 +31,9 @@ WORKDIR /var/www/html
 
 # Salin seluruh kode proyek ke dalam web root Apache
 COPY . /var/www/html/
+
+# Pasang dependensi PHP (termasuk Dompdf) tanpa dev dependencies
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Atur ownership ke www-data
 RUN chown -R www-data:www-data /var/www/html
