@@ -28,7 +28,6 @@ $routes = [
     'pesanan/tambah'       => 'pesanan/tambah.php',
     'pesanan/detail'       => 'pesanan/detail.php',
     'pesanan/sukses'       => 'pesanan/sukses.php',
-    'pesanan/nota'         => 'pesanan/nota.php',
     'pesanan/bayar'        => 'pesanan/bayar.php',
     'pesanan/proses_tambah'=> 'pesanan/proses_tambah.php',
     'pesanan/proses_edit'  => 'pesanan/proses_edit.php',
@@ -83,7 +82,7 @@ $base  = $depth === 0 ? './' : str_repeat('../', $depth);
 
 $legacyRedirects = [
     'transaksi/tambah' => 'pesanan/tambah',
-    'transaksi/nota'   => 'pesanan/nota',
+    'transaksi/nota'   => 'pesanan/detail',
     'transaksi/detail' => 'pesanan/detail',
     'transaksi/status' => 'pesanan',
     'pesanan/status'   => 'pesanan',

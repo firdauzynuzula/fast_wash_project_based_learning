@@ -23,7 +23,7 @@ if ($isValidToken) {
         $ids = array_column($pesananList, 'id_pesanan');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmtItems = $pdo->prepare("
-            SELECT id_detail_pesanan, id_pesanan, nama_layanan, qty, satuan, harga_satuan, subtotal, catatan
+            SELECT id_detail_pesanan, id_pesanan, nama_layanan, qty, satuan, harga_satuan, subtotal
               FROM v_nota_item
              WHERE id_pesanan IN ($placeholders)
              ORDER BY id_detail_pesanan ASC
@@ -110,11 +110,24 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
         <?php else: ?>
             <!-- TAMPILAN NOTA VALID -->
             <div class="px-4 space-y-4 pt-1 flex-1">
-                <!-- Header Breadcrumb -->
+                <!-- Header Brand & Breadcrumb -->
                 <div class="flex items-center justify-between pt-5 pb-2 px-1">
-                    <nav aria-label="Breadcrumb" class="flex items-center space-x-1.5 text-[15px] font-semibold">
-                        <span class="text-slate-700 font-bold">Pesanan <?php echo e($kodeInduk); ?></span>
-                    </nav>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-[#0085ff] text-white flex items-center justify-center shadow-sm shadow-[#0085ff]/30 shrink-0">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+                                <circle cx="12" cy="13.5" r="4.5"/>
+                                <path d="M10.5 14.5a2 2 0 0 0 3-1.5"/>
+                                <path d="M8 6h.01M11 6h.01"/>
+                            </svg>
+                        </span>
+                        <div>
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#0085ff] leading-none">Fast Wash</p>
+                            <nav aria-label="Breadcrumb" class="flex items-center space-x-1.5 text-[15px] font-semibold mt-0.5">
+                                <span class="text-slate-700 font-bold">Pesanan <?php echo e($kodeInduk); ?></span>
+                            </nav>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- DAFTAR KARTU PESANAN (TIMELINE & STATUS) -->
@@ -164,26 +177,14 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
                                 </p>
                             </div>
 
-                            <!-- Laundry Illustration Icon -->
-                            <div class="relative w-16 h-14 shrink-0 flex items-center justify-end select-none">
-                                <svg class="absolute left-0 bottom-1 w-5 h-7" fill="none" viewBox="0 0 24 32">
-                                    <path d="M12 2C10 7 6 10 6 14C6 17 9 19 12 19C15 19 18 17 18 14C18 10 14 7 12 2Z" fill="#34D399"></path>
-                                    <path d="M6 14C2 12 0 16 0 18C0 20 4 21 7 19" fill="#10B981"></path>
-                                    <path d="M5 20L7 30H17L19 20H5Z" fill="#F59E0B"></path>
-                                    <line stroke="#059669" stroke-width="2" x1="12" x2="12" y1="8" y2="20"></line>
+                            <!-- Ikon Mesin Cuci Fast Wash -->
+                            <div class="w-12 h-12 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0 shadow-xs select-none">
+                                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+                                    <circle cx="12" cy="13.5" r="4.5"/>
+                                    <path d="M10.5 14.5a2 2 0 0 0 3-1.5"/>
+                                    <path d="M8 6h.01M11 6h.01"/>
                                 </svg>
-                                <div class="w-10 h-12 bg-white rounded-lg border-2 border-brand-500 relative flex flex-col items-center justify-center p-1 shadow-sm">
-                                    <div class="w-7 h-7 rounded-full border-2 border-brand-500 bg-sky-50 flex items-center justify-center">
-                                        <div class="w-3.5 h-3.5 rounded-full border border-brand-500 border-dashed"></div>
-                                    </div>
-                                    <div class="w-7 h-1 bg-brand-100 rounded mt-1"></div>
-                                </div>
-                                <div class="w-6 h-8 bg-sky-100 rounded-sm border-2 border-sky-400 -ml-1 mt-3 flex items-center justify-center shadow-xs">
-                                    <div class="w-full h-full flex flex-col justify-around py-0.5 px-0.5">
-                                        <span class="w-full h-[1.5px] bg-sky-400"></span>
-                                        <span class="w-full h-[1.5px] bg-sky-400"></span>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -248,11 +249,11 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
                                                     <?php if ($stKey === 'diterima'): ?>
                                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
                                                     <?php elseif ($stKey === 'diproses'): ?>
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                            <rect height="18" rx="2.5" stroke-width="2" width="14" x="5" y="3"></rect>
-                                                            <circle cx="12" cy="13" r="3.8" stroke-width="1.8"></circle>
-                                                            <circle cx="8.5" cy="6.5" fill="currentColor" r="0.8"></circle>
-                                                            <circle cx="12" cy="6.5" fill="currentColor" r="0.8"></circle>
+                                                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                            <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+                                                            <circle cx="12" cy="13.5" r="4.5"/>
+                                                            <path d="M10.5 14.5a2 2 0 0 0 3-1.5"/>
+                                                            <path d="M8 6h.01M11 6h.01"/>
                                                         </svg>
                                                     <?php elseif ($stKey === 'selesai'): ?>
                                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -275,7 +276,7 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
                                                     <?php endif; ?>
                                                 </div>
                                                 <?php if (!$isLast): ?>
-                                                    <div class="w-[2px] h-7 bg-slate-200 mt-1 step-line"></div>
+                                                    <div class="w-0.5 h-7 bg-slate-200 mt-1 step-line"></div>
                                                 <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
@@ -433,7 +434,7 @@ $pageTitle = 'Fast Wash - ' . ($pesananList ? 'Pesanan ' . $kodeInduk : 'Nota Ti
         const stepIcons = {
             checked: `<svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"></path></svg>`,
             diterima: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>`,
-            diproses: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect height="18" rx="2.5" stroke-width="2" width="14" x="5" y="3"></rect><circle cx="12" cy="13" r="3.8" stroke-width="1.8"></circle><circle cx="8.5" cy="6.5" fill="currentColor" r="0.8"></circle><circle cx="12" cy="6.5" fill="currentColor" r="0.8"></circle></svg>`,
+            diproses: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3"/><circle cx="12" cy="13.5" r="4.5"/><path d="M10.5 14.5a2 2 0 0 0 3-1.5"/><path d="M8 6h.01M11 6h.01"/></svg>`,
             selesai: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`,
             diambil: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-linecap="round" stroke-linejoin="round"></path></svg>`,
             inactive: `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 6h16M5 10h14M7 14h10M9 18h6" stroke-linecap="round" stroke-linejoin="round"></path></svg>`
