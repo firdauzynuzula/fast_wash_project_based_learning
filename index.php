@@ -42,6 +42,7 @@ $routes = [
 
     'laporan/index'           => 'laporan/index.php',
     'laporan'                 => 'laporan/index.php',
+    'laporan/export_pdf'      => 'laporan/export_pdf.php',
 
     'absensi'                 => 'absensi/index.php',
     'absensi/index'           => 'absensi/index.php',
