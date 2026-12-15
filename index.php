@@ -23,6 +23,7 @@ $routes = [
 
     'pelanggan/list'          => 'pelanggan/list.php',
     'pelanggan/proses_tambah' => 'pelanggan/proses_tambah.php',
+    'pelanggan/proses_edit'   => 'pelanggan/proses_edit.php',
 
     'pesanan'              => 'pesanan/list.php',
     'pesanan/tambah'       => 'pesanan/tambah.php',

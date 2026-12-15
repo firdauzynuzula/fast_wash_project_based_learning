@@ -38,7 +38,9 @@ try {
     foreach ($rows as $i => $r) {
         $totalPesanan += (int) $r['total_pesanan'];
         $pelanggan[] = [
+            'id'          => (int) $r['id_pelanggan'],
             'nama'        => (string) $r['nama'],
+            'telp'        => (string) $r['no_telepon'],
             'wa'          => cf_format_wa((string) $r['no_telepon']),
             'raw'         => preg_replace('/\D+/', '', (string) $r['no_telepon']),
             'kode'        => (string) $r['kode_pesanan'],
@@ -159,20 +161,26 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-wrap .cf-export { display:flex; align-items:center; justify-content:center; gap:8px; background:#f3f8ff; cursor:pointer; color:#2b3a52; }
 .cf-export svg { width:16px; height:16px; }
 .cf-wrap .cf-search { padding-left:44px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-5-5'/%3E%3C/svg%3E") no-repeat 16px center / 18px; }
+
+/* Tabel: jarak kiri (avatar + nama) dan kanan (tombol edit) dibuat sama = 40px */
 .cf-table-wrap { overflow-x:auto; }
-.cf-wrap .cf-table { width:100%; min-width:720px; table-layout:fixed; border-collapse:separate; border-spacing:0; }
+.cf-wrap .cf-table { width:100%; min-width:820px; table-layout:fixed; border-collapse:separate; border-spacing:0; }
 .cf-wrap .cf-table th { height:60px; padding:0 16px; background:#0085ff; color:#fff; font-size:16px; font-weight:600; text-align:center; }
 .cf-table th:first-child { border-top-left-radius:16px; }
 .cf-table th:last-child { border-top-right-radius:16px; }
 .cf-wrap .cf-table td { height:82px; padding:0 16px; border-bottom:1px solid #eef2f7; font-size:15px; text-align:center; }
-.cf-table th:nth-child(1) { width:29.5%; }
-.cf-table th:nth-child(2) { width:22%; }
-.cf-table th:nth-child(3) { width:24%; }
-.cf-table th:nth-child(4) { width:24.5%; }
-/* Posisi avatar + nama mengikuti desain: menjorok dari tepi kiri */
-.cf-wrap .cf-table td:first-child { padding:0; text-align:left; }
+.cf-table th:nth-child(1) { width:25%; }
+.cf-table th:nth-child(2) { width:21%; }
+.cf-table th:nth-child(3) { width:19%; }
+.cf-table th:nth-child(4) { width:21%; }
+.cf-table th:nth-child(5) { width:14%; }
+.cf-wrap .cf-table th:last-child { padding:0 40px 0 16px; }
+.cf-th-aksi { display:block; width:96px; margin-left:auto; text-align:center; }
+.cf-wrap .cf-table td:first-child { padding:0 16px 0 40px; text-align:left; }
+.cf-wrap .cf-table td:last-child { padding:0 40px 0 16px; text-align:right; }
 .cf-table tbody tr:hover { background:#f8fbff; }
-.cf-person { display:flex; align-items:center; gap:14px; padding-left:21%; }
+.cf-person { display:flex; align-items:center; gap:14px; min-width:0; }
+.cf-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cf-avatar { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:50%; font-size:13px; font-weight:700; }
 .cf-av-0 { background:#1579d0; color:#fff; }
 .cf-av-1 { background:#e5e9f0; color:#475569; }
@@ -180,13 +188,28 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-av-3 { background:#f3e8ff; color:#7e22ce; }
 .cf-av-4 { background:#d5f8ee; color:#0f766e; }
 .cf-av-5 { background:#e5e9ff; color:#4338ca; }
-.cf-wrap .cf-table td.cf-empty { text-align:center; color:#91a2bc; }
+.cf-wrap .cf-table td.cf-empty { padding:0 16px; text-align:center; color:#91a2bc; }
+/* Tombol edit */
+.cf-wrap .cf-edit { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:96px; height:36px; padding:0; border:1px solid #cfe3fb; border-radius:10px; background:#eef5ff; color:#0b7fe8; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.cf-wrap .cf-edit:hover { background:#dcebff; }
+.cf-edit svg { width:16px; height:16px; }
+
+/* Footer & pagination */
 .cf-foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:20px 28px; background:#fafcff; color:#64748b; font-size:14px; }
 .cf-foot b { color:#17243b; }
-.cf-pages, #cfPageNumbers { display:flex; gap:8px; }
-.cf-wrap .cf-page { min-width:42px; height:42px; padding:0 16px; border:1px solid #e1e8f1; border-radius:10px; background:#fff; color:#3b4a63; font:inherit; cursor:pointer; }
-.cf-wrap .cf-page.active { background:#0085ff; color:#fff; font-weight:600; }
-.cf-wrap .cf-page:disabled { color:#a9b5c7; background:#fafbfd; cursor:not-allowed; }
+.cf-foot-right { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.cf-perpage { position:relative; }
+.cf-wrap .cf-perpage select { height:44px; padding:0 42px 0 18px; border:1px solid #e1e8f1; border-radius:12px; background:#fff; color:#3b4a63; font:inherit; font-size:14px; cursor:pointer; outline:none; appearance:none; -webkit-appearance:none; -moz-appearance:none; }
+.cf-wrap .cf-perpage select:focus-visible { border-color:#0085ff; box-shadow:0 0 0 3px rgba(0,133,255,.14); }
+.cf-wrap .cf-perpage svg { position:absolute; right:14px; top:50%; width:16px; height:16px; margin-top:-8px; color:#94a3b8; pointer-events:none; }
+.cf-pager { display:flex; align-items:stretch; height:44px; overflow:hidden; border:1px solid #e1e8f1; border-radius:12px; background:#fff; }
+#cfPageNumbers { display:flex; }
+.cf-wrap .cf-pg { min-width:44px; height:100%; padding:0 16px; border:0; border-left:1px solid #e1e8f1; border-radius:0; background:#fff; color:#3b4a63; font:inherit; font-size:14px; cursor:pointer; }
+.cf-pager > .cf-pg:first-child { border-left:0; }
+.cf-wrap .cf-pg:hover:not(:disabled):not(.active) { background:#f3f8ff; }
+.cf-wrap .cf-pg.active { border-left-color:#0085ff; background:#0085ff; color:#fff; font-weight:600; }
+.cf-wrap .cf-pg:disabled { background:#f3f6fa; color:#94a3b8; cursor:not-allowed; }
+
 .cf-alert { margin-bottom:18px; padding:12px 16px; border:1px solid #fecaca; border-radius:12px; background:#fef2f2; color:#b91c1c; }
 .cf-wrap.cf-modal { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(16,36,61,.5); }
 .cf-wrap.cf-modal.open { display:flex; }
@@ -295,7 +318,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="cf-table-wrap">
             <table class="cf-table">
                 <thead>
-                    <tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th>Total Pesanan</th><th>Total Pengeluaran</th></tr>
+                    <tr><th>Nama Pelanggan</th><th>Nomor WhatsApp</th><th>Total Pesanan</th><th>Total Pengeluaran</th><th><span class="cf-th-aksi">Aksi</span></th></tr>
                 </thead>
                 <tbody id="cfRows"></tbody>
             </table>
@@ -303,15 +326,27 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="cf-foot">
             <span id="cfInfo"></span>
-            <div class="cf-pages">
-                <button class="cf-page" id="cfPrev" type="button">Sebelumnya</button>
-                <div id="cfPageNumbers"></div>
-                <button class="cf-page" id="cfNext" type="button">Berikutnya</button>
+            <div class="cf-foot-right">
+                <label class="cf-perpage">
+                    <select id="cfPerPage" aria-label="Jumlah data per halaman">
+                        <option value="5" selected>5 / halaman</option>
+                        <option value="10">10 / halaman</option>
+                        <option value="20">20 / halaman</option>
+                        <option value="50">50 / halaman</option>
+                    </select>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </label>
+                <div class="cf-pager">
+                    <button class="cf-pg" id="cfPrev" type="button">Sebelumnya</button>
+                    <div id="cfPageNumbers"></div>
+                    <button class="cf-pg" id="cfNext" type="button">Berikutnya</button>
+                </div>
             </div>
         </div>
     </section>
 </div>
 
+<!-- Modal tambah pelanggan -->
 <div class="cf-wrap cf-modal" id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfModalTitle">
     <form class="cf-card cf-form" action="../pelanggan/proses_tambah" method="POST">
         <button class="cf-close" type="button" onclick="cfModal(false)" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -342,6 +377,38 @@ require_once __DIR__ . '/../includes/header.php';
     </form>
 </div>
 
+<!-- Modal edit pelanggan -->
+<div class="cf-wrap cf-modal" id="cfEditModal" role="dialog" aria-modal="true" aria-labelledby="cfEditTitle">
+    <form class="cf-card cf-form" action="../pelanggan/proses_edit" method="POST">
+        <button class="cf-close" type="button" onclick="cfEditModal(false)" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <h3 id="cfEditTitle">Edit Pelanggan</h3>
+        <p class="cf-desc">Perbarui data pelanggan, lalu simpan perubahan</p>
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+        <input type="hidden" name="id_pelanggan" id="cfEditId" value="">
+
+        <div class="cf-group">
+            <label for="cfEditName">Nama Lengkap <span>*</span></label>
+            <div class="cf-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <input id="cfEditName" name="nama" required maxlength="100" placeholder="Contoh: Alyssa Naura" autocomplete="off">
+            </div>
+        </div>
+
+        <div class="cf-group">
+            <label for="cfEditPhone">Nomor WhatsApp <span>*</span></label>
+            <div class="cf-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+                <input id="cfEditPhone" type="tel" name="no_telepon" required maxlength="20" placeholder="Contoh: 0812-3456-7890" autocomplete="off">
+            </div>
+        </div>
+
+        <div class="cf-actions">
+            <button type="button" onclick="cfEditModal(false)">Batal</button>
+            <button type="submit">Simpan Perubahan</button>
+        </div>
+    </form>
+</div>
+
 <div class="cf-wrap cf-modal" id="cfNotice" role="status">
     <div class="cf-card cf-notice" id="cfNoticeCard">
         <span class="cf-notice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path id="cfNoticeIcon" d=""/></svg></span>
@@ -355,11 +422,13 @@ require_once __DIR__ . '/../includes/header.php';
     const customers = <?= json_encode($pelanggan, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const flash = <?= json_encode($flash, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     let page = 1;
-    const perPage = 6;
+    let perPage = 5;
     const sortBy = { cfOrder: '', cfSpend: '' };
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+    const iconEdit = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 
     function filtered() {
         const q = $('cfSearch').value.toLowerCase().trim();
@@ -381,24 +450,27 @@ require_once __DIR__ . '/../includes/header.php';
         $('cfRows').innerHTML = visible.map(c => {
             const initials = c.nama.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
             return `<tr>
-                <td><div class="cf-person"><span class="cf-avatar cf-av-${c.warna}">${esc(initials)}</span>${esc(c.nama)}</div></td>
+                <td><div class="cf-person"><span class="cf-avatar cf-av-${c.warna}">${esc(initials)}</span><span class="cf-name">${esc(c.nama)}</span></div></td>
                 <td>${esc(c.wa)}</td>
                 <td>${c.pesanan} Pesanan</td>
                 <td>Rp ${c.pengeluaran.toLocaleString('id-ID')}</td>
+                <td><button class="cf-edit" type="button" data-id="${c.id}" aria-label="Edit ${esc(c.nama)}">${iconEdit}Edit</button></td>
             </tr>`;
-        }).join('') || '<tr><td colspan="4" class="cf-empty">Data pelanggan tidak ditemukan</td></tr>';
+        }).join('') || '<tr><td colspan="5" class="cf-empty">Data pelanggan tidak ditemukan</td></tr>';
 
         $('cfInfo').innerHTML = `Menampilkan <b>${visible.length}</b> dari <b>${rows.length}</b> pelanggan`;
         $('cfPrev').disabled = page <= 1;
         $('cfNext').disabled = page >= pages;
 
-        const start = Math.max(1, Math.min(page - 1, pages - 2));
+        // Maksimal 5 nomor halaman
+        const start = Math.max(1, Math.min(page - 2, pages - 4));
+        const end = Math.min(pages, start + 4);
         const box = $('cfPageNumbers');
         box.innerHTML = '';
-        for (let p = start; p <= Math.min(pages, start + 2); p++) {
+        for (let p = start; p <= end; p++) {
             const b = document.createElement('button');
             b.type = 'button';
-            b.className = 'cf-page' + (p === page ? ' active' : '');
+            b.className = 'cf-pg' + (p === page ? ' active' : '');
             b.textContent = p;
             b.onclick = () => { page = p; render(); };
             box.appendChild(b);
@@ -408,6 +480,7 @@ require_once __DIR__ . '/../includes/header.php';
     const reset = () => { page = 1; render(); };
     $('cfPrev').onclick = () => { page--; render(); };
     $('cfNext').onclick = () => { page++; render(); };
+    $('cfPerPage').onchange = e => { perPage = Number(e.target.value); reset(); };
     $('cfSearch').oninput = reset;
 
     // Tandai pilihan aktif dan ubah label tombol
@@ -431,12 +504,35 @@ require_once __DIR__ . '/../includes/header.php';
         };
     });
 
+    // Modal tambah
     window.cfModal = open => {
         $('cfModal').classList.toggle('open', open);
         if (open) $('cfName').focus();
     };
     $('cfModal').onclick = e => { if (e.target.id === 'cfModal') cfModal(false); };
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') cfModal(false); });
+
+    // Modal edit
+    window.cfEditModal = open => {
+        $('cfEditModal').classList.toggle('open', open);
+        if (open) $('cfEditName').focus();
+    };
+    $('cfEditModal').onclick = e => { if (e.target.id === 'cfEditModal') cfEditModal(false); };
+
+    // Klik tombol Edit di tabel: isi form dengan data pelanggan terpilih
+    $('cfRows').onclick = e => {
+        const btn = e.target.closest('.cf-edit');
+        if (!btn) return;
+        const c = customers.find(x => x.id === Number(btn.dataset.id));
+        if (!c) return;
+        $('cfEditId').value = c.id;
+        $('cfEditName').value = c.nama;
+        $('cfEditPhone').value = c.telp;
+        cfEditModal(true);
+    };
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { cfModal(false); cfEditModal(false); }
+    });
 
     window.cfExport = () => {
         const lines = [['Nama Pelanggan', 'Nomor WhatsApp', 'Total Pesanan', 'Total Pengeluaran'],
@@ -454,17 +550,23 @@ require_once __DIR__ . '/../includes/header.php';
         success: ['Pelanggan berhasil ditambahkan', 'data pelanggan tersimpan pada daftar pelanggan'],
         duplicate: ['Nomor WhatsApp sudah terdaftar', 'gunakan nomor lain atau cek daftar pelanggan'],
         invalid: ['Data belum lengkap', 'nama dan nomor WhatsApp wajib diisi'],
-        error: ['Data pelanggan gagal disimpan', 'silakan coba lagi']
+        error: ['Data pelanggan gagal disimpan', 'silakan coba lagi'],
+        edit_success: ['Data pelanggan berhasil diperbarui', 'perubahan tersimpan pada daftar pelanggan'],
+        edit_duplicate: ['Nomor WhatsApp sudah terdaftar', 'gunakan nomor lain untuk pelanggan ini'],
+        edit_invalid: ['Data belum lengkap', 'nama dan nomor WhatsApp wajib diisi'],
+        edit_notfound: ['Pelanggan tidak ditemukan', 'data mungkin sudah dihapus, muat ulang halaman'],
+        edit_error: ['Perubahan gagal disimpan', 'silakan coba lagi']
     };
 
     render();
 
     if (Object.hasOwn(notices, flash)) {
         const [judul, keterangan] = notices[flash];
+        const sukses = flash === 'success' || flash === 'edit_success';
         $('cfNoticeText').textContent = judul;
         $('cfNoticeDesc').textContent = keterangan;
-        $('cfNoticeIcon').setAttribute('d', flash === 'success' ? 'm5 12 5 5 9-10' : 'M6 6l12 12M18 6 6 18');
-        $('cfNoticeCard').classList.toggle('gagal', flash !== 'success');
+        $('cfNoticeIcon').setAttribute('d', sukses ? 'm5 12 5 5 9-10' : 'M6 6l12 12M18 6 6 18');
+        $('cfNoticeCard').classList.toggle('gagal', !sukses);
         $('cfNotice').classList.add('open');
         setTimeout(() => $('cfNotice').classList.remove('open'), 2300);
         history.replaceState(null, '', location.pathname);
