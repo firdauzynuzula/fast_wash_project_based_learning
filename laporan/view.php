@@ -44,22 +44,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="space-y-7 pb-12">
 
-    <!-- Header Dokumen Khusus Cetak (Hanya tampil saat window.print() / PDF) -->
-    <div class="hidden print:block border-b-2 border-slate-900 pb-4 mb-6">
-        <div class="flex justify-between items-start">
-            <div>
-                <h1 class="text-2xl font-black uppercase tracking-wider text-slate-900">Fast Wash Laundry</h1>
-                <p class="text-sm font-semibold text-slate-700">Laporan Keuangan & Pendapatan</p>
-                <p class="text-xs text-slate-500 mt-1">Periode: <?= e($labelPeriode) ?></p>
-            </div>
-            <div class="text-right text-xs text-slate-500">
-                <p>Dicetak pada: <?= date('d F Y, H:i') ?></p>
-                <p>Oleh: Pemilik Toko</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Header Judul Halaman & Tombol Unduh PDF (Persis Fast Wash - Laporan (Pemilik).png) -->
+    <!-- Header Judul Halaman & Tombol Unduh PDF Laporan Keuangan -->
     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pt-1">
         <div>
             <p class="text-sm font-semibold text-[#0085ff]">Keuangan Fast Wash</p>
@@ -67,14 +52,13 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-sm text-slate-500 mt-1"><?= e($labelPeriode) ?></p>
         </div>
 
-        <button type="button"
-                onclick="window.print()"
-                class="no-print inline-flex items-center gap-2 px-5 py-2.5 bg-[#0085ff] hover:bg-blue-600 text-white text-sm font-semibold rounded-xl transition-colors shadow-xs self-start sm:self-auto">
+        <a href="<?= e($base . 'laporan/export_pdf?' . http_build_query(['periode' => $periode, 'mulai' => $mulai, 'akhir' => $akhir])) ?>"
+           class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0085ff] hover:bg-blue-600 text-white text-sm font-semibold rounded-xl transition-colors shadow-xs self-start sm:self-auto">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
             </svg>
             Unduh PDF
-        </button>
+        </a>
     </div>
 
     <!-- 4 Kartu KPI Keuangan (Persis Fast Wash - Laporan (Pemilik).png) -->
@@ -155,54 +139,108 @@ require_once __DIR__ . '/../includes/header.php';
 
     </section>
 
-    <!-- Filter Bar di Bawah Kartu KPI (Persis Fast Wash - Laporan (Pemilik).png) -->
+    <!-- Filter Bar di Bawah Kartu KPI (Flowbite Dropdown Button + Flowbite Datepicker) -->
+    <?php
+    $opsiPeriode = [
+        'bulanan'  => 'Bulanan',
+        'harian'   => 'Harian',
+        'mingguan' => 'Mingguan',
+        'tahunan'  => 'Tahunan',
+        'kustom'   => 'Kustom',
+    ];
+    $labelPeriodeAktif = $opsiPeriode[$periode] ?? 'Bulanan';
+    $mulaiDisplay      = date('d/m/Y', strtotime($mulai));
+    $akhirDisplay      = date('d/m/Y', strtotime($akhir));
+    ?>
     <div class="no-print">
-        <form id="form-periode" method="GET" action="<?= $base ?>laporan" class="flex flex-wrap items-center gap-4">
-            <!-- Filter Periode -->
-            <div class="w-36 sm:w-44">
-                <label for="periode" class="block text-xs font-medium text-slate-500 mb-1.5">Periode</label>
-                <div class="relative">
-                    <div class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <form id="form-periode" method="GET" action="<?= $base ?>laporan" class="flex flex-wrap items-end gap-4">
+            <input type="hidden" id="periode" name="periode" value="<?= e($periode) ?>">
+            <input type="hidden" id="mulai" name="mulai" value="<?= e($mulai) ?>">
+            <input type="hidden" id="akhir" name="akhir" value="<?= e($akhir) ?>">
+
+            <!-- Filter Periode (Flowbite Dropdown Button) -->
+            <div class="w-40 sm:w-44">
+                <label class="block text-xs font-medium text-slate-500 mb-1.5">Periode</label>
+                <button id="dropdownPeriodeButton"
+                        data-dropdown-toggle="dropdownPeriodeMenu"
+                        type="button"
+                        class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-sm font-medium rounded-2xl focus:ring-4 focus:outline-none focus:ring-blue-100 inline-flex items-center justify-between w-full px-3.5 py-2.5 shadow-xs transition-colors">
+                    <span class="inline-flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                             <line x1="16" y1="2" x2="16" y2="6"/>
                             <line x1="8" y1="2" x2="8" y2="6"/>
                             <line x1="3" y1="10" x2="21" y2="10"/>
                         </svg>
+                        <span id="label-periode-aktif"><?= e($labelPeriodeAktif) ?></span>
+                    </span>
+                    <svg class="w-3 h-3 text-slate-400 ms-2 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/>
+                    </svg>
+                </button>
+
+                <!-- Menu Dropdown Flowbite -->
+                <div id="dropdownPeriodeMenu" class="z-30 hidden bg-white divide-y divide-slate-100 rounded-2xl shadow-lg border border-slate-100 w-44">
+                    <ul class="py-1.5 text-sm text-slate-700" aria-labelledby="dropdownPeriodeButton">
+                        <?php foreach ($opsiPeriode as $key => $label): ?>
+                            <?php $aktif = ($periode === $key); ?>
+                            <li>
+                                <button type="button"
+                                        data-periode-option="<?= e($key) ?>"
+                                        data-periode-label="<?= e($label) ?>"
+                                        class="w-full text-left px-4 py-2 flex items-center justify-between hover:bg-slate-50 transition-colors <?= $aktif ? 'bg-blue-50/70 text-[#0085ff] font-semibold' : 'text-slate-700' ?>">
+                                    <span><?= e($label) ?></span>
+                                    <?php if ($aktif): ?>
+                                        <svg class="w-4 h-4 text-[#0085ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                    <?php endif; ?>
+                                </button>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Tanggal Mulai (Flowbite Datepicker) -->
+            <div class="w-44 sm:w-48">
+                <label for="mulai-display" class="block text-xs font-medium text-slate-500 mb-1.5">Tanggal mulai</label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
+                        <svg class="w-4 h-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M20 4a2 2 0 0 0-2-2h-2V1a1 1 0 0 0-2 0v1h-3V1a1 1 0 0 0-2 0v1H6V1a1 1 0 0 0-2 0v1H2a2 2 0 0 0-2 2v2h20V4ZM0 18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8H0v10Zm5-8h10a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z"/>
+                        </svg>
                     </div>
-                    <select id="periode"
-                            name="periode"
-                            class="bg-white border border-slate-200 text-slate-800 text-sm font-medium rounded-2xl focus:ring-[#0085ff] focus:border-[#0085ff] block w-full ps-10 p-2.5 shadow-xs">
-                        <option value="bulanan" <?= $periode === 'bulanan' ? 'selected' : '' ?>>Bulanan</option>
-                        <option value="harian" <?= $periode === 'harian' ? 'selected' : '' ?>>Harian</option>
-                        <option value="mingguan" <?= $periode === 'mingguan' ? 'selected' : '' ?>>Mingguan</option>
-                        <option value="tahunan" <?= $periode === 'tahunan' ? 'selected' : '' ?>>Tahunan</option>
-                        <option value="kustom" <?= $periode === 'kustom' ? 'selected' : '' ?>>Kustom</option>
-                    </select>
+                    <input id="mulai-display"
+                           type="text"
+                           datepicker
+                           datepicker-autohide
+                           datepicker-format="dd/mm/yyyy"
+                           value="<?= e($mulaiDisplay) ?>"
+                           placeholder="dd/mm/yyyy"
+                           autocomplete="off"
+                           class="bg-white border border-slate-200 text-slate-800 text-sm font-medium rounded-2xl focus:ring-[#0085ff] focus:border-[#0085ff] block w-full ps-10 p-2.5 shadow-xs cursor-pointer">
                 </div>
             </div>
 
-            <!-- Tanggal Mulai -->
-            <div class="w-40 sm:w-48">
-                <label for="mulai" class="block text-xs font-medium text-slate-500 mb-1.5">Tanggal mulai</label>
+            <!-- Tanggal Akhir (Flowbite Datepicker) -->
+            <div class="w-44 sm:w-48">
+                <label for="akhir-display" class="block text-xs font-medium text-slate-500 mb-1.5">Tanggal akhir</label>
                 <div class="relative">
-                    <input type="date"
-                           id="mulai"
-                           name="mulai"
-                           value="<?= e($mulai) ?>"
-                           class="bg-white border border-slate-200 text-slate-800 text-sm font-medium rounded-2xl focus:ring-[#0085ff] focus:border-[#0085ff] block w-full p-2.5 shadow-xs">
-                </div>
-            </div>
-
-            <!-- Tanggal Akhir -->
-            <div class="w-40 sm:w-48">
-                <label for="akhir" class="block text-xs font-medium text-slate-500 mb-1.5">Tanggal akhir</label>
-                <div class="relative">
-                    <input type="date"
-                           id="akhir"
-                           name="akhir"
-                           value="<?= e($akhir) ?>"
-                           class="bg-white border border-slate-200 text-slate-800 text-sm font-medium rounded-2xl focus:ring-[#0085ff] focus:border-[#0085ff] block w-full p-2.5 shadow-xs">
+                    <div class="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
+                        <svg class="w-4 h-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M20 4a2 2 0 0 0-2-2h-2V1a1 1 0 0 0-2 0v1h-3V1a1 1 0 0 0-2 0v1H6V1a1 1 0 0 0-2 0v1H2a2 2 0 0 0-2 2v2h20V4ZM0 18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8H0v10Zm5-8h10a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z"/>
+                        </svg>
+                    </div>
+                    <input id="akhir-display"
+                           type="text"
+                           datepicker
+                           datepicker-autohide
+                           datepicker-format="dd/mm/yyyy"
+                           value="<?= e($akhirDisplay) ?>"
+                           placeholder="dd/mm/yyyy"
+                           autocomplete="off"
+                           class="bg-white border border-slate-200 text-slate-800 text-sm font-medium rounded-2xl focus:ring-[#0085ff] focus:border-[#0085ff] block w-full ps-10 p-2.5 shadow-xs cursor-pointer">
                 </div>
             </div>
         </form>
@@ -244,11 +282,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                     <?php
                     $warnaMapping = [
-                        'Cuci Kering'    => 'bg-[#059669]',
-                        'Setrika'        => 'bg-[#d97706]',
-                        'Cuci + Setrika' => 'bg-[#0085ff]',
-                        'Cuci Komplit'   => 'bg-[#0085ff]',
-                        'Dry Clean'      => 'bg-purple-600',
+                        'cuci kering'    => 'bg-[#059669]',
+                        'setrika'        => 'bg-[#d97706]',
+                        'cuci + setrika' => 'bg-[#0085ff]',
+                        'cuci komplit'   => 'bg-[#0085ff]',
+                        'dry clean'      => 'bg-purple-600',
                     ];
                     $warnaFallback = ['bg-[#059669]', 'bg-[#d97706]', 'bg-[#0085ff]', 'bg-cyan-600', 'bg-rose-500'];
                     $idx = 0;
@@ -256,13 +294,20 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php foreach ($pendapatanLayanan as $item): ?>
                         <?php
                         $nama = $item['nama_layanan'] ?? '-';
+                        $namaKey = mb_strtolower(trim($nama));
+                        $masihAktif = array_key_exists('masih_aktif', $item) ? (bool) $item['masih_aktif'] : true;
                         $persen = (int) round((float) ($item['persentase'] ?? 0));
-                        $barColor = $warnaMapping[$nama] ?? $warnaFallback[$idx % count($warnaFallback)];
+                        $barColor = $warnaMapping[$namaKey] ?? $warnaFallback[$idx % count($warnaFallback)];
                         $idx++;
                         ?>
                         <li>
                             <div class="flex items-start justify-between gap-3">
-                                <p class="text-[15px] font-semibold text-slate-800"><?= e($nama) ?></p>
+                                <p class="text-[15px] font-semibold text-slate-800">
+                                    <?= e($nama) ?>
+                                    <?php if (!$masihAktif): ?>
+                                        <span class="ms-1.5 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">Diarsipkan</span>
+                                    <?php endif; ?>
+                                </p>
                                 <div class="text-right">
                                     <p class="text-[15px] font-bold text-slate-900"><?= format_rupiah((float) ($item['total_pendapatan'] ?? 0)) ?></p>
                                     <p class="text-xs font-semibold text-slate-400"><?= $persen ?>%</p>
@@ -374,44 +419,92 @@ document.addEventListener('DOMContentLoaded', function() {
         chart.render();
     }
 
-    // Filter periode: otomatis sesuaikan tanggal dan kirim form
-    const form    = document.getElementById('form-periode');
-    const periode = document.getElementById('periode');
-    const mulai   = document.getElementById('mulai');
-    const akhir   = document.getElementById('akhir');
+    // Filter periode (Flowbite Dropdown Button) & rentang tanggal (Flowbite Datepicker)
+    const form         = document.getElementById('form-periode');
+    const periodeInput = document.getElementById('periode');
+    const labelPeriode = document.getElementById('label-periode-aktif');
+    const mulaiHidden  = document.getElementById('mulai');
+    const akhirHidden  = document.getElementById('akhir');
+    const mulaiDisplay = document.getElementById('mulai-display');
+    const akhirDisplay = document.getElementById('akhir-display');
 
     const dua = (n) => String(n).padStart(2, '0');
     const iso = (d) => d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate());
+    const dmy = (d) => dua(d.getDate()) + '/' + dua(d.getMonth() + 1) + '/' + d.getFullYear();
 
-    if (periode && form && mulai && akhir) {
-        periode.addEventListener('change', () => {
-            const t = new Date();
-            let a = new Date(t), b = new Date(t);
+    const parseDmyToIso = (val) => {
+        const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(val || '').trim());
+        if (!m) return null;
+        const dd = Number(m[1]), mm = Number(m[2]), yyyy = Number(m[3]);
+        const dt = new Date(yyyy, mm - 1, dd);
+        if (dt.getFullYear() !== yyyy || dt.getMonth() !== (mm - 1) || dt.getDate() !== dd) {
+            return null;
+        }
+        return `${yyyy}-${dua(mm)}-${dua(dd)}`;
+    };
 
-            if (periode.value === 'harian') {
-                a = new Date(t);
-                b = new Date(t);
-            } else if (periode.value === 'mingguan') {
-                a.setDate(t.getDate() - 6);
-            } else if (periode.value === 'bulanan') {
-                a = new Date(t.getFullYear(), t.getMonth(), 1);
-                b = new Date(t.getFullYear(), t.getMonth() + 1, 0);
-            } else if (periode.value === 'tahunan') {
-                a = new Date(t.getFullYear(), 0, 1);
-                b = new Date(t.getFullYear(), 11, 31);
-            }
+    if (periodeInput && form && mulaiHidden && akhirHidden) {
+        document.querySelectorAll('[data-periode-option]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const val   = btn.getAttribute('data-periode-option') || 'bulanan';
+                const label = btn.getAttribute('data-periode-label') || 'Bulanan';
+                periodeInput.value = val;
+                if (labelPeriode) labelPeriode.textContent = label;
 
-            if (periode.value !== 'kustom') {
-                mulai.value = iso(a);
-                akhir.value = iso(b);
-            }
-            form.submit();
+                if (val === 'kustom') {
+                    if (mulaiDisplay) mulaiDisplay.focus();
+                    return;
+                }
+
+                const t = new Date();
+                let a = new Date(t), b = new Date(t);
+                if (val === 'harian') {
+                    a = new Date(t);
+                    b = new Date(t);
+                } else if (val === 'mingguan') {
+                    a.setDate(t.getDate() - 6);
+                } else if (val === 'bulanan') {
+                    a = new Date(t.getFullYear(), t.getMonth(), 1);
+                    b = new Date(t.getFullYear(), t.getMonth() + 1, 0);
+                } else if (val === 'tahunan') {
+                    a = new Date(t.getFullYear(), 0, 1);
+                    b = new Date(t.getFullYear(), 11, 31);
+                }
+
+                mulaiHidden.value = iso(a);
+                akhirHidden.value = iso(b);
+                if (mulaiDisplay) mulaiDisplay.value = dmy(a);
+                if (akhirDisplay) akhirDisplay.value = dmy(b);
+                form.submit();
+            });
         });
 
-        [mulai, akhir].forEach((el) => el.addEventListener('change', () => {
-            periode.value = 'kustom';
+        const handleDateSelection = (sourceEl) => {
+            const isoMulai = parseDmyToIso(mulaiDisplay ? mulaiDisplay.value : '');
+            const isoAkhir = parseDmyToIso(akhirDisplay ? akhirDisplay.value : '');
+            if (!isoMulai || !isoAkhir) return;
+
+            let mVal = isoMulai;
+            let aVal = isoAkhir;
+            if (mVal > aVal) {
+                if (sourceEl === mulaiDisplay) {
+                    aVal = mVal;
+                } else {
+                    mVal = aVal;
+                }
+            }
+
+            mulaiHidden.value = mVal;
+            akhirHidden.value = aVal;
+            periodeInput.value = 'kustom';
             form.submit();
-        }));
+        };
+
+        [mulaiDisplay, akhirDisplay].forEach((el) => {
+            if (!el) return;
+            el.addEventListener('changeDate', () => handleDateSelection(el));
+            el.addEventListener('change', () => handleDateSelection(el));
+        });
     }
 });
 </script>

@@ -64,32 +64,30 @@ foreach ($orders as $o) {
 
     $metode = $metodeBayar;
 
-    $isExpress = !empty($o['layanan_cepat']);
-    $harga     = (float) $lay['harga'];
-    $durasiJam = (int) ($lay['durasi_jam'] ?: 24);
-    $biaya     = $isExpress ? 10000.00 : 0.00;
-    $catatan   = trim($o['catatan'] ?? '');
+    $statusItem = isset($o['status_bayar'])
+        ? (($o['status_bayar'] === 'lunas') ? 'lunas' : 'belum_lunas')
+        : $statusBayar;
+    $harga      = (float) $lay['harga'];
+    $durasiJam  = (int) ($lay['durasi_jam'] ?: 24);
+    $totalItem  = round($qty * $harga, 2);
+    $catatan    = trim($o['catatan'] ?? '');
 
     $items[] = [
-        'id_layanan' => $idLayanan,
-        'qty'        => $qty,
-        'harga'      => $harga,
-        'subtotal'   => round($qty * $harga, 2),
-        'biaya'      => $biaya,
-        'total'      => round($qty * $harga + $biaya, 2),
-        'jam'        => $isExpress ? 6 : $durasiJam,
-        'express'    => $isExpress,
-        'metode'     => $metode,
-        'catatan'    => $catatan,
+        'id_layanan'   => $idLayanan,
+        'qty'          => $qty,
+        'harga'        => $harga,
+        'total'        => $totalItem,
+        'jam'          => $durasiJam,
+        'metode'       => $metode,
+        'status_bayar' => $statusItem,
+        'catatan'      => $catatan,
     ];
 }
 
-/* ---------- Karyawan / petugas ---------- */
-$idKaryawan = (int) ($_SESSION['id_karyawan'] ?? $_SESSION['user_id'] ?? 1);
-$checkKaryawan = $pdo->prepare("SELECT id_karyawan FROM karyawan WHERE id_karyawan = :id");
-$checkKaryawan->execute(['id' => $idKaryawan]);
-if (!$checkKaryawan->fetch()) {
-    $idKaryawan = (int) $pdo->query("SELECT id_karyawan FROM karyawan LIMIT 1")->fetchColumn() ?: 1;
+/* ---------- Petugas / Pengguna ---------- */
+$idPengguna = ambil_id_pengguna_sesi($pdo);
+if (!$idPengguna) {
+    $idPengguna = (int) $pdo->query("SELECT id_pengguna FROM pengguna ORDER BY id_pengguna ASC LIMIT 1")->fetchColumn() ?: 1;
 }
 
 /* ---------- Simpan (satu transaksi untuk semua pesanan) ---------- */
@@ -104,30 +102,26 @@ try {
 
     $stmtPesanan = $pdo->prepare("
         INSERT INTO pesanan (
-            id_pelanggan, id_karyawan, kode_pesanan, tanggal_pesan,
-            estimasi_selesai, status, subtotal_layanan, biaya_tambahan,
-            total_harga, status_bayar, catatan, token_nota
+            id_pelanggan, id_pengguna, kode_pesanan, tanggal_pesan,
+            estimasi_selesai, status, total_harga, status_bayar, catatan, token_nota
         ) VALUES (
-            :id_pelanggan, :id_karyawan, :kode_pesanan, NOW(),
-            :estimasi_selesai, 'diterima', :subtotal_layanan, :biaya_tambahan,
-            :total_harga, :status_bayar, :catatan, :token_nota
+            :id_pelanggan, :id_pengguna, :kode_pesanan, NOW(),
+            :estimasi_selesai, 'diterima', :total_harga, :status_bayar, :catatan, :token_nota
         ) RETURNING id_pesanan
     ");
     $stmtDetail = $pdo->prepare("
-        INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan, catatan)
-        VALUES (:id_pesanan, :id_layanan, :qty, :harga_satuan, :catatan)
+        INSERT INTO detail_pesanan (id_pesanan, id_layanan, qty, harga_satuan)
+        VALUES (:id_pesanan, :id_layanan, :qty, :harga_satuan)
     ");
     $stmtRiwayat = $pdo->prepare("
-        INSERT INTO riwayat_status_pesanan (id_pesanan, id_karyawan, status, waktu)
-        VALUES (:id_pesanan, :id_karyawan, 'diterima', NOW())
+        INSERT INTO riwayat_status_pesanan (id_pesanan, status, waktu)
+        VALUES (:id_pesanan, 'diterima', NOW())
     ");
     $stmtCekKode = $pdo->prepare("SELECT 1 FROM pesanan WHERE kode_pesanan = :k");
 
-    // CATATAN: sesuaikan kolom ini dengan tabel riwayat_transaksi kamu
-    // (mis. tambah jumlah_bayar / id_karyawan) -> samakan dengan transaksi/bayar.php
     $stmtTrx = $pdo->prepare("
-        INSERT INTO riwayat_transaksi (id_pesanan, jumlah_bayar, jenis_pembayaran, status_transaksi, tanggal_bayar)
-        VALUES (:id_pesanan, :jumlah, :jenis, 'lunas', NOW())
+        INSERT INTO riwayat_transaksi (id_pengguna, id_pesanan, jumlah_bayar, jenis_pembayaran, status_transaksi, tanggal_bayar)
+        VALUES (:id_pengguna, :id_pesanan, :jumlah, :jenis, 'lunas', NOW())
     ");
 
     // Cari nomor urut pesanan berikutnya berbasis angka terbesar di kode_pesanan atau id_pesanan
@@ -168,24 +162,15 @@ try {
     foreach ($items as $idx => $it) {
         $kodePesanan = $isMulti ? ($baseKode . '-' . ($idx + 1)) : $baseKode;
 
-        $catatanItem = [];
-        if ($it['express']) {
-            $catatanItem[] = 'Layanan Cepat (6 Jam)';
-        }
-        if ($it['catatan'] !== '') {
-            $catatanItem[] = $it['catatan'];
-        }
-        $catatanFinal = !empty($catatanItem) ? implode(' | ', $catatanItem) : null;
+        $catatanFinal = $it['catatan'] !== '' ? $it['catatan'] : null;
 
         $stmtPesanan->execute([
             'id_pelanggan'     => $idPelanggan,
-            'id_karyawan'      => $idKaryawan,
+            'id_pengguna'      => $idPengguna,
             'kode_pesanan'     => $kodePesanan,
             'estimasi_selesai' => date('Y-m-d H:i:s', strtotime("+{$it['jam']} hours")),
-            'subtotal_layanan' => $it['subtotal'],
-            'biaya_tambahan'   => $it['biaya'],
             'total_harga'      => $it['total'],
-            'status_bayar'     => $statusBayar,
+            'status_bayar'     => $it['status_bayar'],
             'catatan'          => $catatanFinal,
             'token_nota'       => $tokenNota,
         ]);
@@ -196,19 +181,18 @@ try {
             'id_layanan'   => $it['id_layanan'],
             'qty'          => $it['qty'],
             'harga_satuan' => $it['harga'],
-            'catatan'      => $it['catatan'] ?: null,
         ]);
 
         $stmtRiwayat->execute([
-            'id_pesanan'  => $idPesananSub,
-            'id_karyawan' => $idKaryawan,
+            'id_pesanan' => $idPesananSub,
         ]);
 
-        if ($statusBayar === 'lunas') {
+        if ($it['status_bayar'] === 'lunas') {
             $stmtTrx->execute([
-                'id_pesanan' => $idPesananSub,
-                'jumlah'     => $it['total'],
-                'jenis'      => $metodeBayar,
+                'id_pengguna' => $idPengguna,
+                'id_pesanan'  => $idPesananSub,
+                'jumlah'      => $it['total'],
+                'jenis'       => $metodeBayar,
             ]);
         }
 
@@ -216,7 +200,7 @@ try {
             $pdo,
             'Status Pesanan',
             'BUAT_PESANAN',
-            "Membuat pesanan baru {$kodePesanan} (Total: Rp " . number_format($it['total'], 0, ',', '.') . ", Status Bayar: {$statusBayar})"
+            "Membuat pesanan baru {$kodePesanan} (Total: Rp " . number_format($it['total'], 0, ',', '.') . ", Status Bayar: {$it['status_bayar']})"
         );
 
         $idsBaru[] = $idPesananSub;

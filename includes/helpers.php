@@ -100,30 +100,28 @@ function hapus_reset_token(string $token): void
 }
 
 /**
- * Mengambil id_karyawan dari akun pengguna yang sedang login.
- * Mengembalikan integer id_karyawan jika role karyawan, atau null jika pemilik/tanpa relasi karyawan.
+ * Mengambil id_pengguna yang tervalidasi dari akun pengguna yang sedang login.
  */
-function ambil_id_karyawan_sesi(PDO $pdo): ?int
+function ambil_id_pengguna_sesi(PDO $pdo): ?int
 {
     $userId = (int) ($_SESSION['user_id'] ?? 0);
     if ($userId <= 0) {
         return null;
     }
 
-    if (!empty($_SESSION['id_karyawan']) && ($_SESSION['role'] ?? '') === 'karyawan') {
-        return (int) $_SESSION['id_karyawan'];
-    }
-
-    $stmt = $pdo->prepare("SELECT id_karyawan, role FROM pengguna WHERE id_pengguna = :id");
+    $stmt = $pdo->prepare("SELECT id_pengguna FROM pengguna WHERE id_pengguna = :id LIMIT 1");
     $stmt->execute([':id' => $userId]);
-    $row = $stmt->fetch();
+    $id = $stmt->fetchColumn();
 
-    if ($row && !empty($row['id_karyawan']) && $row['role'] === 'karyawan') {
-        $_SESSION['id_karyawan'] = (int) $row['id_karyawan'];
-        return (int) $row['id_karyawan'];
-    }
+    return $id ? (int) $id : null;
+}
 
-    return null;
+/**
+ * Alias kompatibilitas: mengembalikan id_pengguna dari sesi login saat ini.
+ */
+function ambil_id_karyawan_sesi(PDO $pdo): ?int
+{
+    return ambil_id_pengguna_sesi($pdo);
 }
 
 /**

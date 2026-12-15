@@ -86,8 +86,7 @@ function pembayaran_controller_tambah(PDO $pdo): void
     $idPesanan       = (int) ($_POST['id_pesanan'] ?? 0);
     $jumlahBayar     = (float) str_replace(['.', ','], ['', '.'], trim($_POST['jumlah_bayar'] ?? '0'));
     $jenisPembayaran = strtolower(trim($_POST['jenis_pembayaran'] ?? 'tunai'));
-    $idKaryawan      = ambil_id_karyawan_sesi($pdo);
-    $idPengguna      = (int) ($_SESSION['user_id'] ?? 0);
+    $idPengguna      = ambil_id_pengguna_sesi($pdo) ?? (int) ($_SESSION['user_id'] ?? 0);
 
     try {
         $res = pembayaran_catat_transaksi(
@@ -95,7 +94,7 @@ function pembayaran_controller_tambah(PDO $pdo): void
             $idPesanan,
             $jumlahBayar,
             $jenisPembayaran,
-            $idKaryawan,
+            $idPengguna > 0 ? $idPengguna : null,
             $idPengguna
         );
 

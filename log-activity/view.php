@@ -2,7 +2,29 @@
 /**
  * Fast Wash - Modul Log Aktivitas: Lapisan View
  * Merender antarmuka Audit Trail sesuai desain Figma Container.png.
+ * Menerima variabel dari log_activity_controller_index():
+ * $base, $title, $route, $breadcrumb, $keyword, $filterRole, $filterKategori,
+ * $perPage, $pagedLogs, $countOnPage, $totalLogs, $totalHariIni, $totalPages, $page.
  */
+
+// Inisialisasi variabel defensif (mencegah PHP Notice/Warning & Intelephense: Undefined variable)
+$base           = isset($base) ? (string) $base : './';
+$title          = isset($title) ? (string) $title : 'Log Aktivitas';
+$route          = isset($route) ? (string) $route : 'log-activity';
+$breadcrumb     = (isset($breadcrumb) && is_array($breadcrumb)) ? $breadcrumb : [
+    ['label' => 'Dasbor', 'url' => 'dashboard'],
+    ['label' => 'Log Aktivitas', 'url' => ''],
+];
+$keyword        = isset($keyword) ? (string) $keyword : '';
+$filterRole     = isset($filterRole) ? (string) $filterRole : '';
+$filterKategori = isset($filterKategori) ? (string) $filterKategori : '';
+$perPage        = isset($perPage) ? max(1, (int) $perPage) : 3;
+$pagedLogs      = (isset($pagedLogs) && is_array($pagedLogs)) ? $pagedLogs : [];
+$countOnPage    = isset($countOnPage) ? (int) $countOnPage : count($pagedLogs);
+$totalLogs      = isset($totalLogs) ? (int) $totalLogs : $countOnPage;
+$totalHariIni   = isset($totalHariIni) ? (int) $totalHariIni : 0;
+$totalPages     = isset($totalPages) ? max(1, (int) $totalPages) : 1;
+$page           = isset($page) ? max(1, (int) $page) : 1;
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -253,23 +275,35 @@ require_once __DIR__ . '/../includes/header.php';
                         </tr>
                     <?php else: ?>
                         <?php foreach ($pagedLogs as $log): ?>
-                            <?php $isOwner = ($log['role'] === 'pemilik'); ?>
+                            <?php
+                            $logRole     = (string) ($log['role'] ?? 'karyawan');
+                            $logTanggal  = (string) ($log['tanggal'] ?? '-');
+                            $logJam      = (string) ($log['jam'] ?? '-');
+                            $logInisial  = (string) ($log['inisial'] ?? '?');
+                            $logNama     = (string) ($log['nama_pengguna'] ?? '-');
+                            $logKategori = (string) ($log['kategori'] ?? '-');
+                            $logDesc     = (string) ($log['deskripsi'] ?? '');
+                            $logAksi     = (string) ($log['aksi'] ?? '-');
+                            $logIp       = (string) ($log['ip_address'] ?? '-');
+                            $logId       = (string) ($log['id_log'] ?? '');
+                            $isOwner     = ($logRole === 'pemilik');
+                            ?>
                             <tr class="hover:bg-slate-50/70 transition-colors log-row">
                                 
                                 <!-- Kolom 1: Tanggal & Waktu -->
                                 <td class="py-5 px-6 align-top whitespace-nowrap">
-                                    <div class="font-bold text-slate-800 text-sm"><?php echo e($log['tanggal']); ?></div>
-                                    <div class="text-xs text-slate-400 mt-0.5 font-medium"><?php echo e($log['jam']); ?></div>
+                                    <div class="font-bold text-slate-800 text-sm"><?php echo e($logTanggal); ?></div>
+                                    <div class="text-xs text-slate-400 mt-0.5 font-medium"><?php echo e($logJam); ?></div>
                                 </td>
 
                                 <!-- Kolom 2: Pengguna & Peran -->
                                 <td class="py-5 px-6 align-top whitespace-nowrap">
                                     <div class="flex items-center gap-3">
                                         <div class="w-9 h-9 rounded-full bg-blue-100 text-[#0085ff] font-bold text-xs flex items-center justify-center shrink-0">
-                                            <?php echo e($log['inisial']); ?>
+                                            <?php echo e($logInisial); ?>
                                         </div>
                                         <div>
-                                            <div class="font-bold text-slate-900 text-sm"><?php echo e($log['nama_pengguna']); ?></div>
+                                            <div class="font-bold text-slate-900 text-sm"><?php echo e($logNama); ?></div>
                                             <div class="mt-0.5">
                                                 <?php if ($isOwner): ?>
                                                     <span class="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
@@ -290,7 +324,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <!-- Kolom 3: Kategori -->
                                 <td class="py-5 px-6 align-top whitespace-nowrap">
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-600 border border-sky-100">
-                                        <?php echo e($log['kategori']); ?>
+                                        <?php echo e($logKategori); ?>
                                     </span>
                                 </td>
 
@@ -298,12 +332,13 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="py-5 px-6 align-top">
                                     <div class="text-slate-800 text-sm leading-relaxed">
                                         <?php
-                                            $formattedDesc = e($log['deskripsi']);
+                                            $formattedDesc = e($logDesc);
                                             if (!empty($log['kode_pesanan'])) {
-                                                $kp = e($log['kode_pesanan']);
+                                                $rawKode = (string) $log['kode_pesanan'];
+                                                $kp = e($rawKode);
                                                 $formattedDesc = str_replace(
                                                     $kp,
-                                                    '<a href="' . $base . 'pesanan?cari=' . urlencode($kp) . '" class="text-[#0085ff] font-bold hover:underline">' . $kp . '</a>',
+                                                    '<a href="' . e($base) . 'pesanan?cari=' . urlencode($rawKode) . '" class="text-[#0085ff] font-bold hover:underline">' . $kp . '</a>',
                                                     $formattedDesc
                                                 );
                                             }
@@ -312,7 +347,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     </div>
                                     <div class="mt-2 flex flex-wrap items-center gap-2">
                                         <span class="px-2.5 py-0.5 rounded-lg text-[11px] bg-slate-100 text-slate-600 font-mono font-medium">
-                                            <?php echo e($log['aksi']); ?>
+                                            <?php echo e($logAksi); ?>
                                         </span>
                                     </div>
                                 </td>
@@ -321,18 +356,18 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="py-5 px-6 align-top whitespace-nowrap text-right sm:text-left">
                                     <div class="flex flex-col sm:flex-row sm:items-center justify-end sm:justify-start gap-2.5">
                                         <span class="text-xs font-mono text-slate-500">
-                                            <?php echo e($log['ip_address']); ?>
+                                            <?php echo e($logIp); ?>
                                         </span>
                                         <button type="button"
                                                 class="btn-lihat-rincian inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 text-[#0085ff] border border-blue-100 hover:bg-blue-100 text-xs font-semibold transition-colors"
-                                                data-id="<?php echo e((string) $log['id_log']); ?>"
-                                                data-user="<?php echo e($log['nama_pengguna']); ?>"
-                                                data-role="<?php echo e(ucfirst($log['role'])); ?>"
-                                                data-waktu="<?php echo e($log['tanggal'] . ' ' . $log['jam']); ?>"
-                                                data-ip="<?php echo e($log['ip_address']); ?>"
-                                                data-kategori="<?php echo e($log['kategori']); ?>"
-                                                data-aksi="<?php echo e($log['aksi']); ?>"
-                                                data-desc="<?php echo e($log['deskripsi']); ?>">
+                                                data-id="<?php echo e($logId); ?>"
+                                                data-user="<?php echo e($logNama); ?>"
+                                                data-role="<?php echo e(ucfirst($logRole)); ?>"
+                                                data-waktu="<?php echo e($logTanggal . ' ' . $logJam); ?>"
+                                                data-ip="<?php echo e($logIp); ?>"
+                                                data-kategori="<?php echo e($logKategori); ?>"
+                                                data-aksi="<?php echo e($logAksi); ?>"
+                                                data-desc="<?php echo e($logDesc); ?>">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
@@ -602,19 +637,19 @@ require_once __DIR__ . '/../includes/header.php';
 
             document.querySelectorAll('.btn-lihat-rincian').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    document.getElementById('modal-user').textContent = this.dataset.user;
-                    document.getElementById('modal-role').textContent = this.dataset.role;
-                    document.getElementById('modal-waktu').textContent = this.dataset.waktu;
-                    document.getElementById('modal-ip').textContent = 'IP: ' + this.dataset.ip;
-                    document.getElementById('modal-kategori').textContent = this.dataset.kategori;
-                    document.getElementById('modal-aksi').textContent = this.dataset.aksi;
-                    document.getElementById('modal-desc').textContent = this.dataset.desc;
-                    modal.classList.remove('hidden');
+                    document.getElementById('modal-user').textContent = this.dataset.user || '-';
+                    document.getElementById('modal-role').textContent = this.dataset.role || '-';
+                    document.getElementById('modal-waktu').textContent = this.dataset.waktu || '-';
+                    document.getElementById('modal-ip').textContent = 'IP: ' + (this.dataset.ip || '-');
+                    document.getElementById('modal-kategori').textContent = this.dataset.kategori || '-';
+                    document.getElementById('modal-aksi').textContent = this.dataset.aksi || '-';
+                    document.getElementById('modal-desc').textContent = this.dataset.desc || '-';
+                    if (modal) modal.classList.remove('hidden');
                 });
             });
 
             var closeModal = function () {
-                modal.classList.add('hidden');
+                if (modal) modal.classList.add('hidden');
             };
 
             if (btnTutup) btnTutup.addEventListener('click', closeModal);

@@ -107,18 +107,30 @@ function laporan_ambil_deret_harian(PDO $pdo, string $mulai, string $akhir): arr
 function laporan_ambil_pendapatan_per_layanan(PDO $pdo, string $mulai, string $akhir): array
 {
     $sql = "
-        SELECT l.id_layanan,
-               l.nama_layanan,
-               l.satuan,
-               COALESCE(SUM(dp.subtotal), 0) AS total_pendapatan,
-               COALESCE(SUM(dp.qty), 0)      AS total_volume
+        SELECT COALESCE(
+                   MIN(l.id_layanan) FILTER (WHERE l.delete_at IS NULL),
+                   MAX(l.id_layanan)
+               ) AS id_layanan,
+               COALESCE(
+                   MAX(l.nama_layanan) FILTER (WHERE l.delete_at IS NULL),
+                   MAX(l.nama_layanan)
+               ) AS nama_layanan,
+               COALESCE(
+                   MAX(l.satuan) FILTER (WHERE l.delete_at IS NULL),
+                   MAX(l.satuan)
+               ) AS satuan,
+               BOOL_OR(l.delete_at IS NULL) AS masih_aktif,
+               COALESCE(SUM(CASE WHEN p.id_pesanan IS NOT NULL THEN dp.subtotal ELSE 0 END), 0) AS total_pendapatan,
+               COALESCE(SUM(CASE WHEN p.id_pesanan IS NOT NULL THEN dp.qty ELSE 0 END), 0)      AS total_volume
           FROM layanan l
           LEFT JOIN detail_pesanan dp ON dp.id_layanan = l.id_layanan
           LEFT JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
                              AND p.status_bayar = 'lunas'
                              AND p.tanggal_pesan::DATE BETWEEN :mulai AND :akhir
-         GROUP BY l.id_layanan, l.nama_layanan, l.satuan
-         ORDER BY total_pendapatan DESC, l.nama_layanan ASC
+         GROUP BY LOWER(TRIM(l.nama_layanan))
+        HAVING BOOL_OR(l.delete_at IS NULL)
+            OR COALESCE(SUM(CASE WHEN p.id_pesanan IS NOT NULL THEN dp.subtotal ELSE 0 END), 0) > 0
+         ORDER BY total_pendapatan DESC, nama_layanan ASC
     ";
 
     $stmt = $pdo->prepare($sql);
@@ -139,6 +151,7 @@ function laporan_ambil_pendapatan_per_layanan(PDO $pdo, string $mulai, string $a
             'id_layanan'       => (int) $item['id_layanan'],
             'nama_layanan'     => $item['nama_layanan'],
             'satuan'           => $item['satuan'] ?? 'kg',
+            'masih_aktif'      => !empty($item['masih_aktif']) && $item['masih_aktif'] !== 'f',
             'total_pendapatan' => $nominal,
             'total_volume'     => (float) $item['total_volume'],
             'persentase'       => $persen,
@@ -146,4 +159,126 @@ function laporan_ambil_pendapatan_per_layanan(PDO $pdo, string $mulai, string $a
     }
 
     return $result;
+}
+
+/**
+ * Mengambil ringkasan penerimaan kas per metode pembayaran (tunai, qris, transfer)
+ * untuk transaksi berstatus 'lunas' dalam rentang tanggal tertentu.
+ *
+ * @param PDO $pdo
+ * @param string $mulai Format YYYY-MM-DD
+ * @param string $akhir Format YYYY-MM-DD
+ * @return array<int, array{metode: string, jumlah_transaksi: int, total_nominal: float, persentase: float}>
+ */
+function laporan_ambil_ringkasan_metode(PDO $pdo, string $mulai, string $akhir): array
+{
+    $stmt = $pdo->prepare("
+        SELECT rt.jenis_pembayaran AS metode,
+               COUNT(*)            AS jumlah_transaksi,
+               COALESCE(SUM(rt.jumlah_bayar), 0) AS total_nominal
+          FROM riwayat_transaksi rt
+         WHERE rt.status_transaksi = 'lunas'
+           AND rt.tanggal_bayar::DATE BETWEEN :mulai AND :akhir
+         GROUP BY rt.jenis_pembayaran
+    ");
+    $stmt->execute([':mulai' => $mulai, ':akhir' => $akhir]);
+    $rows = $stmt->fetchAll();
+
+    $map = [
+        'tunai'    => ['jumlah_transaksi' => 0, 'total_nominal' => 0.0],
+        'qris'     => ['jumlah_transaksi' => 0, 'total_nominal' => 0.0],
+        'transfer' => ['jumlah_transaksi' => 0, 'total_nominal' => 0.0],
+    ];
+
+    $grandTotal = 0.0;
+    foreach ($rows as $row) {
+        $m = strtolower((string) ($row['metode'] ?? ''));
+        $nominal = (float) ($row['total_nominal'] ?? 0);
+        if (isset($map[$m])) {
+            $map[$m] = [
+                'jumlah_transaksi' => (int) ($row['jumlah_transaksi'] ?? 0),
+                'total_nominal'    => $nominal,
+            ];
+            $grandTotal += $nominal;
+        }
+    }
+
+    $result = [];
+    foreach ($map as $metode => $data) {
+        $persen = $grandTotal > 0 ? round(($data['total_nominal'] / $grandTotal) * 100, 1) : 0.0;
+        $result[] = [
+            'metode'           => $metode,
+            'jumlah_transaksi' => $data['jumlah_transaksi'],
+            'total_nominal'    => $data['total_nominal'],
+            'persentase'       => $persen,
+        ];
+    }
+
+    return $result;
+}
+
+/**
+ * Mengambil rincian daftar transaksi pembayaran berstatus 'lunas' dalam periode terpilih.
+ *
+ * @param PDO $pdo
+ * @param string $mulai Format YYYY-MM-DD
+ * @param string $akhir Format YYYY-MM-DD
+ * @return array<int, array{id_transaksi: int, kode_pesanan: string, nama_pelanggan: string, tanggal_bayar: string, jenis_pembayaran: string, jumlah_bayar: float}>
+ */
+function laporan_ambil_rincian_transaksi_lunas(PDO $pdo, string $mulai, string $akhir): array
+{
+    $stmt = $pdo->prepare("
+        SELECT rt.id_transaksi,
+               p.kode_pesanan,
+               pl.nama AS nama_pelanggan,
+               rt.tanggal_bayar,
+               rt.jenis_pembayaran,
+               rt.jumlah_bayar
+          FROM riwayat_transaksi rt
+          JOIN pesanan p    ON p.id_pesanan   = rt.id_pesanan
+          JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
+         WHERE rt.status_transaksi = 'lunas'
+           AND rt.tanggal_bayar::DATE BETWEEN :mulai AND :akhir
+         ORDER BY rt.tanggal_bayar ASC, rt.id_transaksi ASC
+    ");
+    $stmt->execute([':mulai' => $mulai, ':akhir' => $akhir]);
+
+    return array_map(static function ($r) {
+        return [
+            'id_transaksi'     => (int) $r['id_transaksi'],
+            'kode_pesanan'     => (string) $r['kode_pesanan'],
+            'nama_pelanggan'   => (string) $r['nama_pelanggan'],
+            'tanggal_bayar'    => (string) $r['tanggal_bayar'],
+            'jenis_pembayaran' => (string) $r['jenis_pembayaran'],
+            'jumlah_bayar'     => (float) $r['jumlah_bayar'],
+        ];
+    }, $stmt->fetchAll());
+}
+
+/**
+ * Mengambil nama pemilik aktif dari sesi pengguna untuk tanda tangan laporan keuangan PDF.
+ *
+ * @param PDO $pdo
+ * @param int $idPengguna
+ * @return string
+ */
+function laporan_ambil_nama_pemilik(PDO $pdo, int $idPengguna): string
+{
+    if ($idPengguna > 0) {
+        $stmt = $pdo->prepare("
+            SELECT nama
+              FROM pengguna
+             WHERE id_pengguna = :id
+             LIMIT 1
+        ");
+        $stmt->execute([':id' => $idPengguna]);
+        $nama = $stmt->fetchColumn();
+        if (is_string($nama) && trim($nama) !== '') {
+            return trim($nama);
+        }
+    }
+
+    $stmtFallback = $pdo->query("SELECT nama FROM pengguna WHERE role = 'pemilik' ORDER BY id_pengguna ASC LIMIT 1");
+    $fallback = $stmtFallback ? $stmtFallback->fetchColumn() : false;
+    return (is_string($fallback) && trim($fallback) !== '') ? trim($fallback) : 'Pemilik Fast Wash';
 }

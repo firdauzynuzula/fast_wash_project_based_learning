@@ -4,6 +4,8 @@
 @import "flowbite/src/themes/default";
 
 @source "../../**/*.php";
+@source "../../node_modules/flowbite";
+@source "../../node_modules/flowbite-datepicker";
 
 @theme {
     --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -54,6 +56,54 @@ select {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
+}
+
+/* Gaya checkbox Flowbite v4 (sesuai flowbite/plugin.js) */
+@layer base {
+    [type='checkbox']:not(.tb-check):not(.tb-bayar-input) {
+        position: relative;
+        -webkit-appearance: none;
+        appearance: none;
+        padding: 0;
+        print-color-adjust: exact;
+        display: inline-block;
+        vertical-align: middle;
+        background-origin: border-box;
+        user-select: none;
+        flex-shrink: 0;
+        height: 1rem;
+        width: 1rem;
+        color: var(--color-brand);
+        background-color: #ffffff;
+        border-color: var(--color-default);
+        border-width: 1px;
+        border-radius: var(--radius-xs);
+        cursor: pointer;
+    }
+
+    [type='checkbox']:not(.tb-check):not(.tb-bayar-input):focus {
+        outline: 1px solid transparent;
+    }
+
+    [type='checkbox']:not(.tb-check):not(.tb-bayar-input):checked {
+        border-color: currentColor !important;
+        background-color: currentColor !important;
+        background-image: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M5 11.917 9.724 16.5 19 7.5'/%3e%3c/svg%3e");
+        background-size: 0.9em 0.9em !important;
+        background-position: center;
+        background-repeat: no-repeat;
+        print-color-adjust: exact;
+    }
+
+    [type='checkbox']:not(.tb-check):not(.tb-bayar-input):indeterminate {
+        border-color: transparent !important;
+        background-color: currentColor !important;
+        background-image: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 16 12'%3e%3cpath stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M0.5 6h14'/%3e%3c/svg%3e");
+        background-size: 1.55em 1.55em;
+        background-position: center;
+        background-repeat: no-repeat;
+        print-color-adjust: exact;
+    }
 }
 
 /* Tata letak khusus cetak (PDF / Print Browser) */

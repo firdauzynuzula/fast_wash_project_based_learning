@@ -59,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fast Wash — Pendaftaran Akun Karyawan</title>
+    <link rel="icon" type="image/svg+xml" href="<?php echo asset_url('assets/img/favicon.svg'); ?>">
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/style.css'); ?>">
 </head>
 <body class="min-h-screen overflow-hidden bg-[#E2E8F0] flex items-center justify-center p-4">
@@ -182,10 +183,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <div class="flex items-center text-sm">
-                    <input id="setuju" type="checkbox" name="setuju" required
-                           class="w-4 h-4 border border-gray-200 rounded bg-gray-50 accent-blue-700 focus:ring-2 focus:ring-blue-100">
-                    <label for="setuju" class="ms-2 text-sm text-[#6b7a90] select-none">
+                <div class="flex items-start text-sm">
+                    <div class="flex items-center h-5">
+                        <input id="setuju" type="checkbox" name="setuju" value="1" required
+                               class="w-4 h-4 border border-default-medium rounded-xs bg-neutral-secondary-medium focus:ring-2 focus:ring-brand-soft">
+                    </div>
+                    <label for="setuju" class="select-none ms-2 text-sm font-medium text-heading cursor-pointer">
                         Saya menyetujui <a href="#" class="font-semibold text-[#1668dc] hover:underline">Ketentuan Layanan</a> &amp; <a href="#" class="font-semibold text-[#1668dc] hover:underline">Privasi</a> Fast Wash.
                     </label>
                 </div>

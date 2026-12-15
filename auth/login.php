@@ -46,9 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fast Wash — Masuk</title>
+    <link rel="icon" type="image/svg+xml" href="<?php echo asset_url('assets/img/favicon.svg'); ?>">
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/style.css'); ?>">
 </head>
-<body class="min-h-screen bg-[#E2E8F0] flex items-center justify-center p-4">
+<body class="min-h-screen bg-slate-200 flex items-center justify-center p-4">
 
     <div class="w-full max-w-4xl grid md:grid-cols-2 rounded-2xl overflow-hidden shadow-xl bg-white">
 
@@ -133,9 +134,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <div class="flex items-center justify-between text-sm">
                     <div class="flex items-center">
-                        <input id="ingat" type="checkbox" name="ingat" checked
-                               class="w-4 h-4 border border-gray-200 rounded bg-gray-50 accent-blue-700 focus:ring-2 focus:ring-blue-100">
-                        <label for="ingat" class="ms-2 text-sm font-medium text-gray-900 select-none">Ingat saya</label>
+                        <input id="ingat" type="checkbox" name="ingat" value="1" checked
+                               class="w-4 h-4 border border-default-medium rounded-xs bg-neutral-secondary-medium focus:ring-2 focus:ring-brand-soft">
+                        <label for="ingat" class="select-none ms-2 text-sm font-medium text-heading cursor-pointer">Ingat saya</label>
                     </div>
                     <a href="<?php echo $base; ?>auth/forgot_password" class="font-semibold text-[#1668dc] hover:underline">Lupa kata sandi?</a>
                 </div>

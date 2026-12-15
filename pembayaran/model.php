@@ -134,7 +134,7 @@ function pembayaran_hitung_total_riwayat(PDO $pdo, array $filter): int
           FROM riwayat_transaksi rt
           JOIN pesanan p ON p.id_pesanan = rt.id_pesanan
           JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-          LEFT JOIN karyawan k ON k.id_karyawan = rt.id_karyawan
+          LEFT JOIN pengguna u ON u.id_pengguna = rt.id_pengguna
         {$whereSql}
     ";
 
@@ -167,11 +167,11 @@ function pembayaran_ambil_riwayat(PDO $pdo, array $filter, int $limit = 10, int 
                p.total_harga,
                p.status_bayar,
                pl.nama AS nama_pelanggan,
-               k.nama AS nama_kasir
+               u.nama AS nama_kasir
           FROM riwayat_transaksi rt
           JOIN pesanan p ON p.id_pesanan = rt.id_pesanan
           JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-          LEFT JOIN karyawan k ON k.id_karyawan = rt.id_karyawan
+          LEFT JOIN pengguna u ON u.id_pengguna = rt.id_pengguna
         {$whereSql}
          ORDER BY rt.tanggal_bayar DESC, rt.id_transaksi DESC
          LIMIT :limit OFFSET :offset
@@ -254,15 +254,16 @@ function pembayaran_catat_transaksi(
         }
 
         // Insert append-only ke riwayat_transaksi
+        $idPetugas = $idPengguna > 0 ? $idPengguna : $idKaryawan;
         $stmtInsert = $pdo->prepare("
             INSERT INTO riwayat_transaksi (
-                id_karyawan, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi
+                id_pengguna, id_pesanan, tanggal_bayar, jumlah_bayar, jenis_pembayaran, status_transaksi
             ) VALUES (
-                :id_karyawan, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'lunas'
+                :id_pengguna, :id_pesanan, NOW(), :jumlah_bayar, :jenis_pembayaran, 'lunas'
             ) RETURNING id_transaksi
         ");
         $stmtInsert->execute([
-            ':id_karyawan'      => $idKaryawan,
+            ':id_pengguna'      => $idPetugas,
             ':id_pesanan'       => $idPesanan,
             ':jumlah_bayar'     => $jumlahBayar,
             ':jenis_pembayaran' => $jenisPembayaran,
