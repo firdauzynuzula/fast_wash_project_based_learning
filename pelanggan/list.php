@@ -209,7 +209,13 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-actions { display:flex; justify-content:flex-end; gap:14px; margin-top:30px; }
 .cf-wrap .cf-actions button { height:46px; padding:0 30px; border:1px solid #d1d5db; border-radius:14px; background:#fff; color:#374151; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
 .cf-wrap .cf-actions button[type=submit] { background:#0085ff; border-color:#0085ff; color:#fff; box-shadow:0 6px 14px rgba(0,133,255,.25); }
-.cf-notice { text-align:center; max-width:340px; }
+.cf-wrap.cf-modal#cfNotice { background:rgba(30,41,59,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.cf-card.cf-notice { display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:480px; min-height:272px; padding:32px 24px; border-radius:16px; text-align:center; box-shadow:0 18px 45px rgba(16,36,61,.18); }
+.cf-notice-icon { display:grid; place-items:center; width:58px; height:58px; margin-bottom:40px; border-radius:50%; background:#0085ff; color:#fff; }
+.cf-notice-icon svg { width:34px; height:34px; }
+.cf-notice.gagal .cf-notice-icon { background:#ef4444; }
+.cf-card.cf-notice h3 { margin:0 0 4px; font-size:20px; line-height:1.35; color:#111a2e; }
+.cf-notice p { margin:0; color:#64748b; font-size:13px; }
 @media (max-width:1100px) {
     .cf-stats, .cf-tools { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .cf-search { grid-column:1 / -1; }
@@ -337,7 +343,11 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <div class="cf-wrap cf-modal" id="cfNotice" role="status">
-    <div class="cf-card cf-notice"><h3 id="cfNoticeText"></h3></div>
+    <div class="cf-card cf-notice" id="cfNoticeCard">
+        <span class="cf-notice-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path id="cfNoticeIcon" d=""/></svg></span>
+        <h3 id="cfNoticeText"></h3>
+        <p id="cfNoticeDesc"></p>
+    </div>
 </div>
 
 <script>
@@ -439,17 +449,22 @@ require_once __DIR__ . '/../includes/header.php';
         URL.revokeObjectURL(a.href);
     };
 
+    // [judul, keterangan]
     const notices = {
-        success: 'Pelanggan berhasil ditambahkan',
-        duplicate: 'Nomor WhatsApp sudah terdaftar',
-        invalid: 'Nama dan nomor WhatsApp wajib diisi',
-        error: 'Data pelanggan gagal disimpan, coba lagi'
+        success: ['Pelanggan berhasil ditambahkan', 'data pelanggan tersimpan pada daftar pelanggan'],
+        duplicate: ['Nomor WhatsApp sudah terdaftar', 'gunakan nomor lain atau cek daftar pelanggan'],
+        invalid: ['Data belum lengkap', 'nama dan nomor WhatsApp wajib diisi'],
+        error: ['Data pelanggan gagal disimpan', 'silakan coba lagi']
     };
 
     render();
 
     if (Object.hasOwn(notices, flash)) {
-        $('cfNoticeText').textContent = notices[flash];
+        const [judul, keterangan] = notices[flash];
+        $('cfNoticeText').textContent = judul;
+        $('cfNoticeDesc').textContent = keterangan;
+        $('cfNoticeIcon').setAttribute('d', flash === 'success' ? 'm5 12 5 5 9-10' : 'M6 6l12 12M18 6 6 18');
+        $('cfNoticeCard').classList.toggle('gagal', flash !== 'success');
         $('cfNotice').classList.add('open');
         setTimeout(() => $('cfNotice').classList.remove('open'), 2300);
         history.replaceState(null, '', location.pathname);
