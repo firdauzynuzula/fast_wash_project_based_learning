@@ -15,10 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonKeluar(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
 }
 
-csrf_check();
+if (!hash_equals($_SESSION['csrf'] ?? '', (string) ($_POST['csrf'] ?? ''))) {
+    jsonKeluar(['ok' => false, 'message' => 'Sesi tidak valid (CSRF). Silakan muat ulang halaman.'], 403);
+}
 
-$nama    = trim($_POST['nama'] ?? '');
-$telepon = trim($_POST['telepon'] ?? '');
+$nama    = trim((string) ($_POST['nama'] ?? ''));
+$telepon = trim((string) ($_POST['telepon'] ?? ''));
 
 if ($nama === '') {
     jsonKeluar(['ok' => false, 'message' => 'Nama lengkap wajib diisi.'], 422);
@@ -52,6 +54,13 @@ try {
         'nama' => $nama,
         'telp' => $telepon,
     ]);
-} catch (Exception $e) {
-    jsonKeluar(['ok' => false, 'message' => 'Gagal menyimpan pelanggan: ' . $e->getMessage()], 500);
+} catch (PDOException $e) {
+    if ((string) $e->getCode() === '23505') {
+        jsonKeluar(['ok' => false, 'message' => 'Nomor WhatsApp sudah terdaftar. Pilih pelanggan tersebut dari daftar atau gunakan nomor lain.'], 409);
+    }
+    error_log('Gagal menyimpan pelanggan: ' . $e->getMessage());
+    jsonKeluar(['ok' => false, 'message' => 'Gagal menyimpan pelanggan ke database.'], 500);
+} catch (Throwable $e) {
+    error_log('Gagal menyimpan pelanggan: ' . $e->getMessage());
+    jsonKeluar(['ok' => false, 'message' => 'Terjadi kesalahan saat menyimpan pelanggan.'], 500);
 }

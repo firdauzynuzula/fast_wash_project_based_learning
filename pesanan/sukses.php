@@ -72,8 +72,8 @@ require_once __DIR__ . '/../includes/header.php';
             size: auto;
         }
         html, body {
-            width: 58mm;
-            height: auto;
+            width: 100% !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: visible !important;
@@ -91,7 +91,7 @@ require_once __DIR__ . '/../includes/header.php';
         body > .h-screen > div.flex-1,
         main {
             display: block !important;
-            width: 58mm !important; /* Ganti menjadi 80mm untuk printer thermal 80mm */
+            width: 100% !important;
             max-width: none !important;
             height: auto !important;
             margin: 0 !important;
@@ -101,12 +101,16 @@ require_once __DIR__ . '/../includes/header.php';
         }
         .sk-wrap {
             display: block !important;
+            width: 100% !important;
+            min-height: auto !important;
+            margin: 0 !important;
             padding: 0 !important;
         }
         #print-area {
-            display: block;
-            width: 58mm;
-            margin: 0;
+            display: block !important;
+            width: 58mm; /* Ganti menjadi 80mm untuk printer thermal 80mm */
+            max-width: 100%;
+            margin: 6mm auto 0 !important;
             padding: 3mm;
             box-sizing: border-box;
             font-family: "Courier New", Courier, monospace;
@@ -114,8 +118,8 @@ require_once __DIR__ . '/../includes/header.php';
             background: #fff;
         }
         .print-label {
-            width: 52mm;
-            margin: 0;
+            width: 100%;
+            margin: 0 auto;
             padding: 2mm 0;
             box-sizing: border-box;
             page-break-after: always;
