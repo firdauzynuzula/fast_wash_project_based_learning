@@ -387,8 +387,9 @@ require_once __DIR__ . '/../includes/header.php';
 
 
     /* Modal Tambah Pelanggan */
-    .pm-overlay { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.38); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px; }
-    .pm-overlay.show { display: flex; }
+    .pm-overlay { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.38); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px; transition: opacity .25s ease; }
+    .pm-overlay.show { display: flex; opacity: 1; }
+    .pm-overlay.closing { opacity: 0; pointer-events: none; }
     .pm-box { background: #fff; border-radius: 24px; width: 100%; max-width: 560px; padding: 32px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(15,23,42,.25); position: relative; }
     .pm-title { font-size: 24px; font-weight: 700; color: #111827; margin: 0; }
     .pm-desc { font-size: 14px; color: #6b7280; margin: 6px 0 26px; }
@@ -956,6 +957,18 @@ function pmTampilError(pesan, fieldIds) {
     (fieldIds || []).forEach(id => document.getElementById(id).classList.add('err'));
 }
 
+let modalPelangganOkTimer = null;
+function tutupModalPelangganOk() {
+    const ok = document.getElementById('modalPelangganOk');
+    if (!ok || !ok.classList.contains('show')) return;
+    clearTimeout(modalPelangganOkTimer);
+    modalPelangganOkTimer = null;
+    ok.classList.add('closing');
+    setTimeout(() => {
+        ok.classList.remove('show', 'closing');
+    }, 250);
+}
+
 async function simpanPelanggan() {
     const nama = document.getElementById('pmNama').value.trim();
     const telp = document.getElementById('pmTelepon').value.trim();
@@ -994,8 +1007,10 @@ async function simpanPelanggan() {
 
         tutupModalPelanggan();
         const ok = document.getElementById('modalPelangganOk');
+        ok.classList.remove('closing');
         ok.classList.add('show');
-        setTimeout(() => ok.classList.remove('show'), 1800);
+        clearTimeout(modalPelangganOkTimer);
+        modalPelangganOkTimer = setTimeout(tutupModalPelangganOk, 2500);
     } catch (err) {
         pmTampilError('Terjadi kesalahan. Silakan coba lagi.');
     } finally {
@@ -1006,6 +1021,7 @@ async function simpanPelanggan() {
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
         tutupModalPelanggan();
+        tutupModalPelangganOk();
         tutupPopupPeringatan();
     }
     if (e.key === 'Enter' && document.getElementById('modalPelanggan').classList.contains('show')) {
@@ -1013,7 +1029,7 @@ document.addEventListener('keydown', function (e) {
         simpanPelanggan();
     }
 });
-document.getElementById('modalPelangganOk').addEventListener('click', function () { this.classList.remove('show'); });
+document.getElementById('modalPelangganOk').addEventListener('click', tutupModalPelangganOk);
 
 document.getElementById('formPesanan').addEventListener('change', hitungRingkasan);
 
