@@ -28,6 +28,16 @@ if (!$id || $nama === '' || $no_telepon === ''
 
 // Perbarui data di PostgreSQL
 try {
+    // Ambil data lama terlebih dahulu untuk memastikan keberadaan data & audit trail
+    $stmtLama = $pdo->prepare("SELECT nama, no_telepon FROM pelanggan WHERE id_pelanggan = :id");
+    $stmtLama->execute([':id' => $id]);
+    $pelangganLama = $stmtLama->fetch();
+
+    if (!$pelangganLama) {
+        header('Location: list?status=edit_notfound');
+        exit;
+    }
+
     $sql = "UPDATE pelanggan
                SET nama = :nama, no_telepon = :no_telepon
              WHERE id_pelanggan = :id";
@@ -39,11 +49,25 @@ try {
         ':id'         => $id,
     ]);
 
-    // Tidak ada baris yang cocok: ID pelanggan tidak ada
-    if ($stmt->rowCount() === 0) {
-        header('Location: list?status=edit_notfound');
-        exit;
+    $namaLama = (string) ($pelangganLama['nama'] ?? '');
+    $telpLama = (string) ($pelangganLama['no_telepon'] ?? '');
+    $perubahan = [];
+    if ($namaLama !== $nama) {
+        $perubahan[] = "Nama: {$namaLama} -> {$nama}";
     }
+    if ($telpLama !== $no_telepon) {
+        $perubahan[] = "No. HP: {$telpLama} -> {$no_telepon}";
+    }
+    $deskripsiLog = !empty($perubahan)
+        ? "Memperbarui data pelanggan #{$id} (" . implode(', ', $perubahan) . ")"
+        : "Memperbarui data pelanggan #{$id}: {$nama} ({$no_telepon})";
+
+    catat_log_aktifitas(
+        $pdo,
+        'Operasional',
+        'EDIT_PELANGGAN',
+        $deskripsiLog
+    );
 
     header('Location: list?status=edit_success');
     exit;
