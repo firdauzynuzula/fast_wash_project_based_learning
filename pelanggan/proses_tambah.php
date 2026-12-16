@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -36,6 +35,13 @@ try {
         ':nama' => $nama,
         ':no_telepon' => $no_telepon
     ]);
+
+    catat_log_aktifitas(
+        $pdo,
+        'Operasional',
+        'TAMBAH_PELANGGAN',
+        "Mendaftarkan pelanggan baru {$nama} ({$no_telepon})"
+    );
 
     // Jika berhasil
     header('Location: list?status=success');

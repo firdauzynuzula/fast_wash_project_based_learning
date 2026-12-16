@@ -232,8 +232,11 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-actions { display:flex; justify-content:flex-end; gap:14px; margin-top:30px; }
 .cf-wrap .cf-actions button { height:46px; padding:0 30px; border:1px solid #d1d5db; border-radius:14px; background:#fff; color:#374151; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
 .cf-wrap .cf-actions button[type=submit] { background:#0085ff; border-color:#0085ff; color:#fff; box-shadow:0 6px 14px rgba(0,133,255,.25); }
-.cf-wrap.cf-modal#cfNotice { background:rgba(30,41,59,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
-.cf-card.cf-notice { display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:480px; min-height:272px; padding:32px 24px; border-radius:16px; text-align:center; box-shadow:0 18px 45px rgba(16,36,61,.18); }
+.cf-wrap.cf-modal#cfNotice { background:rgba(30,41,59,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); opacity:0; transition:opacity .25s ease; }
+.cf-wrap.cf-modal#cfNotice.open { opacity:1; }
+.cf-wrap.cf-modal#cfNotice.closing { opacity:0; pointer-events:none; }
+.cf-card.cf-notice { display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:480px; min-height:272px; padding:32px 24px; border-radius:16px; text-align:center; box-shadow:0 18px 45px rgba(16,36,61,.18); transform:scale(1); transition:transform .25s ease, opacity .25s ease; }
+.cf-wrap.cf-modal#cfNotice.closing .cf-card.cf-notice { transform:scale(.96); opacity:0; }
 .cf-notice-icon { display:grid; place-items:center; width:58px; height:58px; margin-bottom:40px; border-radius:50%; background:#0085ff; color:#fff; }
 .cf-notice-icon svg { width:34px; height:34px; }
 .cf-notice.gagal .cf-notice-icon { background:#ef4444; }
@@ -530,19 +533,113 @@ require_once __DIR__ . '/../includes/header.php';
         cfEditModal(true);
     };
 
+    let noticeTimer = null;
+    function tutupNotice() {
+        const el = $('cfNotice');
+        if (!el || !el.classList.contains('open')) return;
+        clearTimeout(noticeTimer);
+        noticeTimer = null;
+        el.classList.add('closing');
+        setTimeout(() => {
+            el.classList.remove('open', 'closing');
+        }, 250);
+    }
+
+    $('cfNotice').onclick = () => tutupNotice();
+
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { cfModal(false); cfEditModal(false); }
+        if (e.key === 'Escape') { cfModal(false); cfEditModal(false); tutupNotice(); }
     });
 
-    window.cfExport = () => {
-        const lines = [['Nama Pelanggan', 'Nomor WhatsApp', 'Total Pesanan', 'Total Pengeluaran'],
-            ...filtered().map(c => [c.nama, c.wa, c.pesanan, c.pengeluaran])];
-        const csv = lines.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
-        a.download = 'data-pelanggan.csv';
-        a.click();
-        URL.revokeObjectURL(a.href);
+       // ===== Export Excel (.xlsx) memakai ExcelJS =====
+    function muatExcelJS() {
+        if (window.ExcelJS) return Promise.resolve();
+        return new Promise((ok, gagal) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+            s.onload = ok;
+            s.onerror = () => gagal(new Error('Library Excel gagal dimuat, periksa koneksi internet'));
+            document.head.appendChild(s);
+        });
+    }
+
+    async function buatXlsx(rows) {
+        const garisTipis = { style: 'thin', color: { argb: 'FFD5E0EE' } };
+        const garis = { top: garisTipis, left: garisTipis, bottom: garisTipis, right: garisTipis };
+        const tengah = { horizontal: 'center', vertical: 'middle' };
+
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet('Data Pelanggan', {
+            views: [{ state: 'frozen', ySplit: 1, showGridLines: false }]
+        });
+        ws.columns = [{ width: 7 }, { width: 30 }, { width: 22 }, { width: 16 }, { width: 22 }];
+
+        const head = ws.addRow(['No', 'Nama Pelanggan', 'Nomor WhatsApp', 'Total Pesanan', 'Total Pengeluaran']);
+        head.height = 28;
+        head.eachCell(cell => {
+            cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0085FF' } };
+            cell.alignment = tengah;
+            cell.border = garis;
+        });
+
+        let sumPesanan = 0, sumUang = 0;
+        rows.forEach((c, i) => {
+            const r = ws.addRow([i + 1, c.nama, c.wa, c.pesanan, c.pengeluaran]);
+            r.height = 24;
+            sumPesanan += c.pesanan;
+            sumUang += c.pengeluaran;
+            r.eachCell(cell => { cell.border = garis; });
+            r.getCell(1).alignment = tengah;
+            r.getCell(2).alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+            r.getCell(3).alignment = tengah;
+            r.getCell(4).alignment = tengah;
+            r.getCell(4).numFmt = '0';
+            r.getCell(5).alignment = { horizontal: 'right', vertical: 'middle', indent: 1 };
+            r.getCell(5).numFmt = '"Rp "#,##0';
+        });
+
+        const last = rows.length + 1;
+        if (rows.length) {
+            const t = ws.addRow([null, 'Total', null,
+                { formula: `SUM(D2:D${last})`, result: sumPesanan },
+                { formula: `SUM(E2:E${last})`, result: sumUang }]);
+            t.height = 26;
+            t.eachCell({ includeEmpty: true }, (cell, n) => {
+                if (n > 5) return;
+                cell.font = { bold: true, color: { argb: 'FF17243B' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF3FF' } };
+                cell.border = garis;
+                cell.alignment = n === 2 ? { horizontal: 'left', vertical: 'middle', indent: 1 }
+                    : n === 5 ? { horizontal: 'right', vertical: 'middle', indent: 1 } : tengah;
+            });
+            t.getCell(4).numFmt = '0';
+            t.getCell(5).numFmt = '"Rp "#,##0';
+        }
+
+        ws.autoFilter = `A1:E${last}`;
+        return wb.xlsx.writeBuffer();
+    }
+
+    window.cfExport = async () => {
+        const tombol = document.querySelector('.cf-export');
+        try {
+            tombol.disabled = true;
+            await muatExcelJS();
+            const buffer = await buatXlsx(filtered());
+            const blob = new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'data-pelanggan.xlsx';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        } catch (err) {
+            alert('Export gagal: ' + err.message);
+        } finally {
+            tombol.disabled = false;
+        }
     };
 
     // [judul, keterangan]
@@ -560,16 +657,21 @@ require_once __DIR__ . '/../includes/header.php';
 
     render();
 
-    if (Object.hasOwn(notices, flash)) {
+    if (Object.prototype.hasOwnProperty.call(notices, flash)) {
         const [judul, keterangan] = notices[flash];
         const sukses = flash === 'success' || flash === 'edit_success';
+        const noticeEl = $('cfNotice');
         $('cfNoticeText').textContent = judul;
         $('cfNoticeDesc').textContent = keterangan;
         $('cfNoticeIcon').setAttribute('d', sukses ? 'm5 12 5 5 9-10' : 'M6 6l12 12M18 6 6 18');
         $('cfNoticeCard').classList.toggle('gagal', !sukses);
-        $('cfNotice').classList.add('open');
-        setTimeout(() => $('cfNotice').classList.remove('open'), 2300);
-        history.replaceState(null, '', location.pathname);
+        noticeEl.classList.remove('closing');
+        noticeEl.classList.add('open');
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(tutupNotice, 2500);
+        if (window.history && window.history.replaceState) {
+            history.replaceState(null, '', location.pathname);
+        }
     }
 })();
 </script>
