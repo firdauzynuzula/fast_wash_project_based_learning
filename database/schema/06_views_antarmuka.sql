@@ -119,9 +119,7 @@ SELECT p.id_pesanan,
        p.waktu_selesai,
        pl.nama           AS nama_pelanggan,
        pl.no_telepon     AS no_whatsapp_pelanggan,
-       k.nama            AS kasir,
-       p.subtotal_layanan,
-       p.biaya_tambahan,
+       u.nama            AS kasir,
        p.total_harga,
        p.status          AS status_cucian,
        p.status_bayar,
@@ -131,7 +129,7 @@ SELECT p.id_pesanan,
        p.token_nota
   FROM pesanan p
   JOIN pelanggan pl ON pl.id_pelanggan = p.id_pelanggan
-  JOIN karyawan k   ON k.id_karyawan   = p.id_karyawan
+  JOIN pengguna u   ON u.id_pengguna   = p.id_pengguna
   LEFT JOIN LATERAL (
         SELECT jenis_pembayaran, tanggal_bayar
           FROM riwayat_transaksi x
@@ -146,8 +144,7 @@ SELECT d.id_detail_pesanan,
        d.qty,
        l.satuan,
        d.harga_satuan,
-       d.subtotal,
-       d.catatan
+       d.subtotal
   FROM detail_pesanan d
   JOIN layanan l ON l.id_layanan = d.id_layanan
  ORDER BY d.id_detail_pesanan;
@@ -158,17 +155,14 @@ SELECT d.id_detail_pesanan,
 CREATE OR REPLACE VIEW v_log_aktifitas AS
 SELECT l.id_log,
        l.waktu,
-       COALESCE(pl.nama, k.nama, o.nama, 'Sistem') AS nama_pengguna,
+       COALESCE(u.nama, 'Sistem') AS nama_pengguna,
        u.role,
        l.kategori,
        l.aksi,
        l.deskripsi,
        l.ip_address
   FROM log_aktifitas l
-  JOIN pengguna u        ON u.id_pengguna  = l.id_pengguna
-  LEFT JOIN pelanggan pl ON pl.id_pelanggan = u.id_pelanggan
-  LEFT JOIN karyawan k   ON k.id_karyawan   = u.id_karyawan
-  LEFT JOIN pemilik o    ON o.id_pemilik    = u.id_pemilik
+  JOIN pengguna u ON u.id_pengguna = l.id_pengguna
  ORDER BY l.waktu DESC;
 
 -- =====================================================================
@@ -193,23 +187,17 @@ SELECT status,
 CREATE OR REPLACE VIEW v_laporan_absensi AS
 SELECT a.id_absensi,
        a.tanggal,
-       k.nama            AS nama_karyawan,
+       u.nama            AS nama_karyawan,
        a.jam_masuk,
        a.jam_pulang,
        a.status
   FROM absensi a
-  JOIN karyawan k ON k.id_karyawan = a.id_karyawan
- ORDER BY a.tanggal DESC, k.nama;
+  JOIN pengguna u ON u.id_pengguna = a.id_pengguna
+ ORDER BY a.tanggal DESC, u.nama;
 
 -- =====================================================================
 -- 9. VIEW AUTENTIKASI MULTI-IDENTITAS (LOGIN EMAIL ATAU NO HP)
 -- =====================================================================
 CREATE OR REPLACE VIEW v_login_identitas AS
-SELECT u.id_pengguna, u.email, pl.no_telepon, u.password_hash, u.role, u.is_active, pl.nama
-  FROM pengguna u JOIN pelanggan pl ON pl.id_pelanggan = u.id_pelanggan
-UNION ALL
-SELECT u.id_pengguna, u.email, k.no_telepon, u.password_hash, u.role, u.is_active, k.nama
-  FROM pengguna u JOIN karyawan k ON k.id_karyawan = u.id_karyawan
-UNION ALL
-SELECT u.id_pengguna, u.email, o.no_telepon, u.password_hash, u.role, u.is_active, o.nama
-  FROM pengguna u JOIN pemilik o ON o.id_pemilik = u.id_pemilik;
+SELECT u.id_pengguna, u.email, u.no_telepon, u.password_hash, u.role, u.is_active, u.nama
+  FROM pengguna u;

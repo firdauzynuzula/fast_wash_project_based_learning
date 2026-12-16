@@ -23,12 +23,12 @@ $routes = [
 
     'pelanggan/list'          => 'pelanggan/list.php',
     'pelanggan/proses_tambah' => 'pelanggan/proses_tambah.php',
+    'pelanggan/proses_edit'   => 'pelanggan/proses_edit.php',
 
     'pesanan'              => 'pesanan/list.php',
     'pesanan/tambah'       => 'pesanan/tambah.php',
     'pesanan/detail'       => 'pesanan/detail.php',
     'pesanan/sukses'       => 'pesanan/sukses.php',
-    'pesanan/nota'         => 'pesanan/nota.php',
     'pesanan/bayar'        => 'pesanan/bayar.php',
     'pesanan/proses_tambah'=> 'pesanan/proses_tambah.php',
     'pesanan/proses_edit'  => 'pesanan/proses_edit.php',
@@ -42,6 +42,7 @@ $routes = [
 
     'laporan/index'           => 'laporan/index.php',
     'laporan'                 => 'laporan/index.php',
+    'laporan/export_pdf'      => 'laporan/export_pdf.php',
 
     'absensi'                 => 'absensi/index.php',
     'absensi/index'           => 'absensi/index.php',
@@ -83,7 +84,7 @@ $base  = $depth === 0 ? './' : str_repeat('../', $depth);
 
 $legacyRedirects = [
     'transaksi/tambah' => 'pesanan/tambah',
-    'transaksi/nota'   => 'pesanan/nota',
+    'transaksi/nota'   => 'pesanan/detail',
     'transaksi/detail' => 'pesanan/detail',
     'transaksi/status' => 'pesanan',
     'pesanan/status'   => 'pesanan',
@@ -106,7 +107,11 @@ if (!isset($routes[$route])) {
     ?>
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><title>404 | Fast Wash</title></head>
+<head>
+    <meta charset="UTF-8">
+    <title>404 | Fast Wash</title>
+    <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>assets/img/favicon.svg">
+</head>
 <body style="font-family:sans-serif;text-align:center;padding:3rem">
     <h1>404 - Halaman tidak ditemukan</h1>
     <p><code><?php echo htmlspecialchars($route, ENT_QUOTES, 'UTF-8'); ?></code> tidak terdaftar.</p>

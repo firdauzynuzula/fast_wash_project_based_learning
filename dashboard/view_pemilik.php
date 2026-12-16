@@ -48,9 +48,9 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Pesanan</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiPesanan['total'] ?? 0); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo max(0, (int) ($kpiPesanan['total'] ?? 0)); ?></p>
                 <p class="text-[11px] font-semibold <?php echo e($kpiPesanan['perubahan']['class'] ?? 'text-slate-400'); ?> mt-1">
-                    <?php echo e($kpiPesanan['perubahan']['label'] ?? 'Belum ada pesanan hari ini'); ?>
+                    <?php echo e($kpiPesanan['perubahan']['label'] ?? '0 pesanan hari ini'); ?>
                 </p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
@@ -66,7 +66,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pendapatan Hari Ini</p>
                 <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo e($kpiPendapatan['nominal'] ?? 'Rp 0'); ?></p>
                 <p class="text-[11px] font-semibold <?php echo e($kpiPendapatan['perubahan']['class'] ?? 'text-slate-400'); ?> mt-1">
-                    <?php echo e($kpiPendapatan['perubahan']['label'] ?? 'Tidak ada pesanan hari ini'); ?>
+                    <?php echo e($kpiPendapatan['perubahan']['label'] ?? 'Rp 0 hari ini'); ?>
                 </p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0 font-bold text-base">
@@ -78,7 +78,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pelanggan Aktif</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiPelanggan['aktif'] ?? 0); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo max(0, (int) ($kpiPelanggan['aktif'] ?? 0)); ?></p>
                 <p class="text-[11px] font-semibold text-emerald-500 mt-1"><?php echo e($kpiPelanggan['baru'] ?? '+0 baru di minggu ini'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
@@ -92,8 +92,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bg-white rounded-2xl lg:rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-100 flex items-start justify-between">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Siap Diambil</p>
-                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo (int) ($kpiSiapDiambil['total'] ?? 0); ?></p>
-                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 siap diambil'); ?></p>
+                <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1"><?php echo max(0, (int) ($kpiSiapDiambil['total'] ?? 0)); ?></p>
+                <p class="text-[11px] font-semibold text-emerald-600 mt-1"><?php echo e($kpiSiapDiambil['sebelum17'] ?? '0 pesanan siap diambil'); ?></p>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-[#eaf3fe] text-[#0085ff] flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
