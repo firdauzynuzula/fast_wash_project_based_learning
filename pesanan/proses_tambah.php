@@ -98,6 +98,13 @@ try {
         $stmtNew = $pdo->prepare("INSERT INTO pelanggan (nama, no_telepon, tanggal_daftar) VALUES (:nama, :telp, NOW()) RETURNING id_pelanggan");
         $stmtNew->execute(['nama' => $namaBaru, 'telp' => $teleponBaru]);
         $idPelanggan = (int) $stmtNew->fetchColumn();
+
+        catat_log_aktifitas(
+            $pdo,
+            'Operasional',
+            'TAMBAH_PELANGGAN',
+            "Mendaftarkan pelanggan baru {$namaBaru} ({$teleponBaru})"
+        );
     }
 
     $stmtPesanan = $pdo->prepare("
