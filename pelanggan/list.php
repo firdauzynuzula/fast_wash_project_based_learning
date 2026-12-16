@@ -232,8 +232,11 @@ require_once __DIR__ . '/../includes/header.php';
 .cf-actions { display:flex; justify-content:flex-end; gap:14px; margin-top:30px; }
 .cf-wrap .cf-actions button { height:46px; padding:0 30px; border:1px solid #d1d5db; border-radius:14px; background:#fff; color:#374151; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
 .cf-wrap .cf-actions button[type=submit] { background:#0085ff; border-color:#0085ff; color:#fff; box-shadow:0 6px 14px rgba(0,133,255,.25); }
-.cf-wrap.cf-modal#cfNotice { background:rgba(30,41,59,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
-.cf-card.cf-notice { display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:480px; min-height:272px; padding:32px 24px; border-radius:16px; text-align:center; box-shadow:0 18px 45px rgba(16,36,61,.18); }
+.cf-wrap.cf-modal#cfNotice { background:rgba(30,41,59,.42); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); opacity:0; transition:opacity .25s ease; }
+.cf-wrap.cf-modal#cfNotice.open { opacity:1; }
+.cf-wrap.cf-modal#cfNotice.closing { opacity:0; pointer-events:none; }
+.cf-card.cf-notice { display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:480px; min-height:272px; padding:32px 24px; border-radius:16px; text-align:center; box-shadow:0 18px 45px rgba(16,36,61,.18); transform:scale(1); transition:transform .25s ease, opacity .25s ease; }
+.cf-wrap.cf-modal#cfNotice.closing .cf-card.cf-notice { transform:scale(.96); opacity:0; }
 .cf-notice-icon { display:grid; place-items:center; width:58px; height:58px; margin-bottom:40px; border-radius:50%; background:#0085ff; color:#fff; }
 .cf-notice-icon svg { width:34px; height:34px; }
 .cf-notice.gagal .cf-notice-icon { background:#ef4444; }
@@ -530,8 +533,22 @@ require_once __DIR__ . '/../includes/header.php';
         cfEditModal(true);
     };
 
+    let noticeTimer = null;
+    function tutupNotice() {
+        const el = $('cfNotice');
+        if (!el || !el.classList.contains('open')) return;
+        clearTimeout(noticeTimer);
+        noticeTimer = null;
+        el.classList.add('closing');
+        setTimeout(() => {
+            el.classList.remove('open', 'closing');
+        }, 250);
+    }
+
+    $('cfNotice').onclick = () => tutupNotice();
+
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { cfModal(false); cfEditModal(false); }
+        if (e.key === 'Escape') { cfModal(false); cfEditModal(false); tutupNotice(); }
     });
 
     window.cfExport = () => {
@@ -560,16 +577,21 @@ require_once __DIR__ . '/../includes/header.php';
 
     render();
 
-    if (Object.hasOwn(notices, flash)) {
+    if (Object.prototype.hasOwnProperty.call(notices, flash)) {
         const [judul, keterangan] = notices[flash];
         const sukses = flash === 'success' || flash === 'edit_success';
+        const noticeEl = $('cfNotice');
         $('cfNoticeText').textContent = judul;
         $('cfNoticeDesc').textContent = keterangan;
         $('cfNoticeIcon').setAttribute('d', sukses ? 'm5 12 5 5 9-10' : 'M6 6l12 12M18 6 6 18');
         $('cfNoticeCard').classList.toggle('gagal', !sukses);
-        $('cfNotice').classList.add('open');
-        setTimeout(() => $('cfNotice').classList.remove('open'), 2300);
-        history.replaceState(null, '', location.pathname);
+        noticeEl.classList.remove('closing');
+        noticeEl.classList.add('open');
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(tutupNotice, 2500);
+        if (window.history && window.history.replaceState) {
+            history.replaceState(null, '', location.pathname);
+        }
     }
 })();
 </script>
