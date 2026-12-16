@@ -31,6 +31,7 @@ $routes = [
     'pesanan/sukses'       => 'pesanan/sukses.php',
     'pesanan/bayar'        => 'pesanan/bayar.php',
     'pesanan/proses_tambah'=> 'pesanan/proses_tambah.php',
+    'pesanan/proses_tambah_pelanggan' => 'pesanan/proses_tambah_pelanggan.php',
     'pesanan/proses_edit'  => 'pesanan/proses_edit.php',
     'pesanan/proses_undo'  => 'pesanan/proses_undo.php',
     'pesanan/hapus'        => 'pesanan/hapus.php',
