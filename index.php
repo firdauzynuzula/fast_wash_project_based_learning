@@ -17,8 +17,6 @@ $routes = [
     'auth/forgot_password'       => 'auth/forgot_password.php',
     'auth/reset_password'        => 'auth/reset_password.php',
     'auth/proses_reset_password' => 'auth/proses_reset_password.php',
-    'auth/register'              => 'auth/register.php',
-    'auth/proses_register'       => 'auth/proses_register.php',
     'auth/logout'                => 'auth/logout.php',
 
     'pelanggan/list'          => 'pelanggan/list.php',
@@ -35,6 +33,12 @@ $routes = [
     'pesanan/proses_edit'  => 'pesanan/proses_edit.php',
     'pesanan/proses_undo'  => 'pesanan/proses_undo.php',
     'pesanan/hapus'        => 'pesanan/hapus.php',
+
+    'karyawan'               => 'karyawan/list.php',
+    'karyawan/list'          => 'karyawan/list.php',
+    'karyawan/proses_tambah' => 'karyawan/proses_tambah.php',
+    'karyawan/proses_edit'   => 'karyawan/proses_edit.php',
+    'karyawan/proses_status' => 'karyawan/proses_status.php',
 
     'pembayaran'               => 'pembayaran/index.php',
     'pembayaran/index'         => 'pembayaran/index.php',

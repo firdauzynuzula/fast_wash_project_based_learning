@@ -292,7 +292,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="cf-tools">
-            <input class="cf-control cf-search" id="cfSearch" type="search" placeholder="Cari Nama Pelanggan / Kode Pesanan" autocomplete="off">
+            <input class="cf-control cf-search" id="cfSearch" type="search" placeholder="Cari Nama Pelanggan" autocomplete="off">
             <div class="cf-dd">
                 <button class="cf-control cf-dd-btn" id="cfOrderBtn" type="button" data-dropdown-toggle="cfOrder" data-dropdown-offset-distance="8">
                     <span id="cfOrderLabel">Total Pesanan</span>
