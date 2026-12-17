@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
-require_once __DIR__ . '/../includes/auth_db.php';
+define('AUTH_PUBLIC', true);
+require_once __DIR__ . '/../includes/auth.php';
 
 // Sudah login -> langsung ke dashboard
 if (isset($_SESSION['user_id'])) {
