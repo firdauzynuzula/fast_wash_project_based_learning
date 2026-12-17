@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $error = 'Email/nomor HP, kata sandi, atau peran salah.';
+    $error = 'Username, kata sandi, atau peran salah.';
 }
 ?>
 <!DOCTYPE html>
@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="hidden" name="role" id="role" value="<?php echo e($selectedRole); ?>">
 
                 <div>
-                    <label for="email" class="block mb-2.5 text-sm font-medium text-gray-900">Email atau nomor HP</label>
+                    <label for="email" class="block mb-2.5 text-sm font-medium text-gray-900">Username atau email</label>
                     <div class="relative">
                         <div class="absolute inset-y-0 inset-s-0 flex items-center ps-3.5 pointer-events-none text-gray-500">
                             <svg class="w-4 h-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </svg>
                         </div>
                         <input id="email" name="username" type="text" autocomplete="username" required
-                               placeholder="fastwash@gmail.com"
+                               placeholder="Masukkan username"
                                class="block w-full ps-10 pe-3.5 py-2.5 bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-blue-700 focus:border-blue-700 shadow-xs placeholder:text-gray-500">
                     </div>
                 </div>
@@ -148,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
 
             <p class="mt-6 text-center text-sm text-[#6b7a90]">
-                Karyawan baru? <a href="<?php echo $base; ?>auth/register" class="font-semibold text-[#1668dc] hover:underline">Daftar akun</a>
+                Akun karyawan dibuat oleh pemilik. Hubungi pemilik jika belum memiliki akun.
             </p>
         </section>
     </div>
