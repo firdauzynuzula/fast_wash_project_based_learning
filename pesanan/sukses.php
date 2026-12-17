@@ -2,6 +2,7 @@
 $title = 'Pesanan Dibuat';
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/whatsapp.php';
 require_once __DIR__ . '/_nota_thermal_partial.php';
 
 // Otorisasi peran: hanya pemilik dan karyawan (serta alias sesi lama 'admin')
@@ -46,8 +47,27 @@ if (!$daftar) {
 
 $notaData = pesanan_siapkan_data_nota_thermal($pdo, $daftar);
 
-$linkWa = (string) ($notaData['linkWa'] ?? '');
-$hasWa  = (bool) ($notaData['hasWa'] ?? ($linkWa !== ''));
+$idsParam      = implode(',', array_map(fn($r) => (int) $r['id_pesanan'], $daftar));
+$linkWa        = (string) ($notaData['linkWa'] ?? '');
+$hasWa         = (bool) ($notaData['hasWa'] ?? ($linkWa !== ''));
+$waCloudResult = null;
+if (!empty($_SESSION['pesanan_baru_auto_wa'])) {
+    $sessionAutoIds = trim((string) $_SESSION['pesanan_baru_auto_wa']);
+    unset($_SESSION['pesanan_baru_auto_wa']);
+    if ($hasWa && $sessionAutoIds === $idsParam) {
+        $waCloudResult = kirim_whatsapp_cloud(
+            (string) ($notaData['noWa'] ?? ''),
+            (string) ($notaData['pesanWa'] ?? ''),
+            [
+                (string) ($notaData['kodeInduk'] ?? ''),
+                (string) ($notaData['pesananPertama']['nama_pelanggan'] ?? ''),
+                (string) ($notaData['statusBayarLabel'] ?? ''),
+                'Rp ' . number_format((float) ($notaData['totalHarga'] ?? 0), 0, ',', '.'),
+                (string) ($notaData['urlNota'] ?? ''),
+            ]
+        );
+    }
+}
 
 // Halaman rincian menampilkan semua pesanan dalam transaksi yang sama
 $linkLihat = $base . 'pesanan/detail?id=' . (int) $daftar[0]['id_pesanan'];
@@ -146,6 +166,17 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <?php if ($hasWa && $linkWa !== ''): ?>
+            <?php if (is_array($waCloudResult)): ?>
+                <?php if (!empty($waCloudResult['sent'])): ?>
+                    <div class="sk-wa-success" role="status" aria-live="polite">
+                        <strong>WhatsApp otomatis terkirim</strong> ke +<?php echo e((string) ($notaData['noWa'] ?? '')); ?> via Meta Cloud API.
+                    </div>
+                <?php elseif (!empty($waCloudResult['configured'])): ?>
+                    <div class="sk-wa-notice" role="status" aria-live="polite">
+                        <strong>Pengiriman otomatis WhatsApp Cloud API gagal:</strong> <?php echo e((string) ($waCloudResult['message'] ?? 'Terjadi kesalahan.')); ?> Silakan kirim manual lewat tombol di bawah.
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
             <a id="btnKirimWa" href="<?php echo e($linkWa); ?>" target="_blank" rel="noopener noreferrer" class="sk-btn sk-btn-wa">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                 <span>Kirim Nota ke WhatsApp</span>
