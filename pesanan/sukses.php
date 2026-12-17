@@ -2,7 +2,6 @@
 $title = 'Pesanan Dibuat';
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/whatsapp.php';
 require_once __DIR__ . '/_nota_thermal_partial.php';
 
 // Otorisasi peran: hanya pemilik dan karyawan (serta alias sesi lama 'admin')
@@ -47,27 +46,8 @@ if (!$daftar) {
 
 $notaData = pesanan_siapkan_data_nota_thermal($pdo, $daftar);
 
-$idsParam      = implode(',', array_map(fn($r) => (int) $r['id_pesanan'], $daftar));
-$linkWa        = (string) ($notaData['linkWa'] ?? '');
-$hasWa         = (bool) ($notaData['hasWa'] ?? ($linkWa !== ''));
-$waCloudResult = null;
-if (!empty($_SESSION['pesanan_baru_auto_wa'])) {
-    $sessionAutoIds = trim((string) $_SESSION['pesanan_baru_auto_wa']);
-    unset($_SESSION['pesanan_baru_auto_wa']);
-    if ($hasWa && $sessionAutoIds === $idsParam) {
-        $waCloudResult = kirim_whatsapp_cloud(
-            (string) ($notaData['noWa'] ?? ''),
-            (string) ($notaData['pesanWa'] ?? ''),
-            [
-                (string) ($notaData['kodeInduk'] ?? ''),
-                (string) ($notaData['pesananPertama']['nama_pelanggan'] ?? ''),
-                (string) ($notaData['statusBayarLabel'] ?? ''),
-                'Rp ' . number_format((float) ($notaData['totalHarga'] ?? 0), 0, ',', '.'),
-                (string) ($notaData['urlNota'] ?? ''),
-            ]
-        );
-    }
-}
+$linkWa = (string) ($notaData['linkWa'] ?? '');
+$hasWa  = (bool) ($notaData['hasWa'] ?? ($linkWa !== ''));
 
 // Halaman rincian menampilkan semua pesanan dalam transaksi yang sama
 $linkLihat = $base . 'pesanan/detail?id=' . (int) $daftar[0]['id_pesanan'];
@@ -99,8 +79,6 @@ require_once __DIR__ . '/../includes/header.php';
     .sk-btn-cetak:hover { background: #EFF6FF; }
     .sk-btn-wa { background: #16A34A; color: #fff; font-weight: 600; margin-top: 12px; border: 0; }
     .sk-btn-wa:hover { background: #15803D; }
-    .sk-wa-notice { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #FFFBEB; border: 1px solid #FCD34D; color: #92400E; font-size: 12px; line-height: 1.45; text-align: left; }
-    .sk-wa-success { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #ECFDF5; border: 1px solid #6EE7B7; color: #065F46; font-size: 12px; line-height: 1.45; text-align: left; }
     .sk-wa-empty { margin-top: 12px; font-size: 12px; color: #6B7280; }
     @media (max-width: 520px) {
         .sk-card { padding: 32px 22px 28px; }
@@ -166,17 +144,6 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <?php if ($hasWa && $linkWa !== ''): ?>
-            <?php if (is_array($waCloudResult)): ?>
-                <?php if (!empty($waCloudResult['sent'])): ?>
-                    <div class="sk-wa-success" role="status" aria-live="polite">
-                        <strong>WhatsApp otomatis terkirim</strong> ke +<?php echo e((string) ($notaData['noWa'] ?? '')); ?> via Meta Cloud API.
-                    </div>
-                <?php elseif (!empty($waCloudResult['configured'])): ?>
-                    <div class="sk-wa-notice" role="status" aria-live="polite">
-                        <strong>Pengiriman otomatis WhatsApp Cloud API gagal:</strong> <?php echo e((string) ($waCloudResult['message'] ?? 'Terjadi kesalahan.')); ?> Silakan kirim manual lewat tombol di bawah.
-                    </div>
-                <?php endif; ?>
-            <?php endif; ?>
             <a id="btnKirimWa" href="<?php echo e($linkWa); ?>" target="_blank" rel="noopener noreferrer" class="sk-btn sk-btn-wa">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm0 18.281c-1.484 0-2.938-.391-4.219-1.141l-.313-.188-3.125.813.844-3.047-.203-.313a8.268 8.268 0 0 1-1.266-4.438c0-4.578 3.719-8.297 8.281-8.297 4.578 0 8.297 3.719 8.297 8.297 0 4.563-3.719 8.297-8.297 8.297zm4.547-6.219c-.25-.125-1.469-.719-1.703-.813-.219-.078-.391-.125-.547.125-.172.25-.641.813-.781.969-.141.172-.297.188-.547.063-.25-.125-1.047-.391-2-1.234-.734-.656-1.234-1.469-1.375-1.719-.141-.25-.016-.391.109-.516.109-.109.25-.297.375-.438.125-.141.172-.25.25-.406.078-.172.047-.313-.016-.438-.063-.125-.547-1.344-.766-1.844-.203-.484-.406-.422-.547-.422h-.469c-.172 0-.438.063-.656.313-.234.25-.875.859-.875 2.078 0 1.234.891 2.422 1.016 2.594.125.172 1.75 2.672 4.25 3.75.594.25 1.063.406 1.422.516.594.188 1.141.156 1.563.094.484-.078 1.469-.609 1.688-1.188.203-.578.203-1.078.141-1.188-.063-.109-.234-.172-.484-.297z"/></svg>
                 <span>Kirim Nota ke WhatsApp</span>

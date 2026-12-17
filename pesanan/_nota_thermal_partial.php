@@ -276,7 +276,6 @@ function pesanan_siapkan_data_nota_thermal(PDO $pdo, array $daftarPesanan): arra
         'qrSvgThermal'        => $qrSvgThermal,
         'noWa'                => $noWa,
         'hasWa'               => $hasWa,
-        'pesanWa'             => $pesanWa,
         'linkWa'              => $linkWa,
     ];
 }
