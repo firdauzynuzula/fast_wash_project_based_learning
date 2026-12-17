@@ -16,7 +16,15 @@ function normalisasi_telepon(string $tel): string
 }
 
 /**
- * Cari pengguna berdasarkan email atau nomor telepon dari view v_login_identitas.
+ * Username valid: 4-30 karakter, hanya huruf kecil, angka, titik, dan underscore.
+ */
+function username_valid(string $username): bool
+{
+    return (bool) preg_match('/^[a-z0-9._]{4,30}$/', $username);
+}
+
+/**
+ * Cari pengguna berdasarkan username, email, atau nomor telepon.
  */
 function cari_pengguna_login(PDO $pdo, string $identitas, string $role): ?array
 {
@@ -26,17 +34,22 @@ function cari_pengguna_login(PDO $pdo, string $identitas, string $role): ?array
 
     $tel = normalisasi_telepon($identitas);
 
-    $sql = "SELECT id_pengguna, email, no_telepon, password_hash, role, is_active, nama
-              FROM v_login_identitas
-             WHERE role = :role
-               AND (LOWER(email) = LOWER(:identitas) OR no_telepon = :telepon)
+    $sql = "SELECT v.id_pengguna, v.email, v.no_telepon, v.password_hash, v.role, v.is_active, v.nama,
+                   u.username
+              FROM v_login_identitas v
+              JOIN pengguna u ON u.id_pengguna = v.id_pengguna
+             WHERE v.role = :role
+               AND (LOWER(u.username) = LOWER(:ident_user)
+                    OR LOWER(v.email) = LOWER(:ident_email)
+                    OR v.no_telepon = :telepon)
              LIMIT 1";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
-        ':role'      => $role,
-        ':identitas' => trim($identitas),
-        ':telepon'   => $tel !== '' ? $tel : trim($identitas),
+        ':role'        => $role,
+        ':ident_user'  => trim($identitas),
+        ':ident_email' => trim($identitas),
+        ':telepon'     => $tel !== '' ? $tel : trim($identitas),
     ]);
 
     $user = $stmt->fetch();
@@ -77,7 +90,8 @@ function mulai_sesi(PDO $pdo, array $user, bool $ingat = false): void
     $_SESSION['user_id'] = (int) $user['id_pengguna'];
     $_SESSION['nama']    = $user['nama'];
     $_SESSION['role']    = $user['role'];
-    $_SESSION['email']   = $user['email'];
+    // Karyawan bisa tanpa email: tampilkan username di kartu profil sidebar
+    $_SESSION['email']   = !empty($user['email']) ? $user['email'] : (string) ($user['username'] ?? '');
 
     // Buat token sesi acak (32 bytes)
     $rawToken  = bin2hex(random_bytes(32));
@@ -149,9 +163,11 @@ function pulihkan_dari_cookie(PDO $pdo): bool
     }
 
     $sql = "SELECT s.id_sesion, s.token_hash, s.waktu_kadaluarsa, s.ingat_saya,
-                   v.id_pengguna, v.email, v.role, v.is_active, v.nama
+                   v.id_pengguna, v.email, v.role, v.is_active, v.nama,
+                   u.username
               FROM sesi_login s
               JOIN v_login_identitas v ON v.id_pengguna = s.id_pengguna
+              JOIN pengguna u ON u.id_pengguna = s.id_pengguna
              WHERE s.id_sesion = :id_sesion
                AND s.waktu_logout IS NULL
                AND s.waktu_kadaluarsa > NOW()
@@ -181,7 +197,7 @@ function pulihkan_dari_cookie(PDO $pdo): bool
     $_SESSION['user_id']   = (int) $sesi['id_pengguna'];
     $_SESSION['nama']      = $sesi['nama'];
     $_SESSION['role']      = $sesi['role'];
-    $_SESSION['email']     = $sesi['email'];
+    $_SESSION['email']     = !empty($sesi['email']) ? $sesi['email'] : (string) ($sesi['username'] ?? '');
     $_SESSION['id_sesion'] = (int) $sesi['id_sesion'];
 
     // Jika role karyawan, lakukan check-in otomatis pada hari baru menggunakan id_pengguna
@@ -227,68 +243,76 @@ function akhiri_sesi(PDO $pdo): void
 }
 
 /**
- * Daftarkan staf karyawan baru secara atomik ke tabel pengguna dan log_aktifitas.
+ * Daftarkan akun karyawan baru oleh PEMILIK (atomik ke tabel pengguna dan log_aktifitas).
+ * Karyawan login memakai username + kata sandi yang diberikan pemilik.
  *
- * @return array{success: bool, message: string, id_pengguna?: int}
+ * @return array{success: bool, code: string, message: string, id_pengguna?: int}
  */
-function daftarkan_karyawan(PDO $pdo, string $nama, string $email, string $telepon, string $password): array
+function daftarkan_karyawan(PDO $pdo, string $nama, string $username, string $telepon, string $password, string $email = ''): array
 {
-    $nama  = trim($nama);
-    $email = strtolower(trim($email));
-    $tel   = normalisasi_telepon($telepon);
+    $nama     = trim($nama);
+    $username = strtolower(trim($username));
+    $email    = strtolower(trim($email));
+    $tel      = normalisasi_telepon($telepon);
 
-    if ($nama === '' || $email === '' || $tel === '' || $password === '') {
-        return ['success' => false, 'message' => 'Semua kolom wajib diisi.'];
+    if ($nama === '' || mb_strlen($nama) > 100 || $tel === '' || strlen($tel) > 20 || !username_valid($username)) {
+        return ['success' => false, 'code' => 'invalid', 'message' => 'Data belum valid.'];
     }
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        return ['success' => false, 'message' => 'Format email tidak valid.'];
+    // Email wajib: dipakai untuk reset kata sandi
+    if ($email === '' || strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'code' => 'invalid', 'message' => 'Email wajib diisi dengan format yang benar.'];
     }
 
     if (strlen($password) < 8) {
-        return ['success' => false, 'message' => 'Kata sandi minimal harus 8 karakter.'];
+        return ['success' => false, 'code' => 'weak_password', 'message' => 'Kata sandi minimal harus 8 karakter.'];
     }
 
-    // 1. Cek apakah email sudah terdaftar di tabel pengguna
-    $stmtCekEmail = $pdo->prepare("SELECT 1 FROM pengguna WHERE LOWER(email) = :email LIMIT 1");
-    $stmtCekEmail->execute([':email' => $email]);
-    if ($stmtCekEmail->fetch()) {
-        return ['success' => false, 'message' => 'Alamat email sudah terdaftar. Silakan gunakan email lain atau masuk.'];
+    // Cek duplikasi username
+    $stmt = $pdo->prepare("SELECT 1 FROM pengguna WHERE LOWER(username) = :u LIMIT 1");
+    $stmt->execute([':u' => $username]);
+    if ($stmt->fetch()) {
+        return ['success' => false, 'code' => 'dup_username', 'message' => 'Username sudah dipakai.'];
     }
 
-    // 2. Cek apakah nomor telepon sudah terdaftar di tabel pengguna
-    $stmtCekTel = $pdo->prepare("SELECT 1 FROM pengguna WHERE no_telepon = :tel LIMIT 1");
-    $stmtCekTel->execute([':tel' => $tel]);
-    if ($stmtCekTel->fetch()) {
-        return ['success' => false, 'message' => 'Nomor WhatsApp / telepon sudah terdaftar di sistem.'];
+    // Cek duplikasi email
+    $stmt = $pdo->prepare("SELECT 1 FROM pengguna WHERE LOWER(email) = :e LIMIT 1");
+    $stmt->execute([':e' => $email]);
+    if ($stmt->fetch()) {
+        return ['success' => false, 'code' => 'dup_email', 'message' => 'Email sudah terdaftar.'];
     }
 
-    // 3. Simpan data secara atomik menggunakan transaksi DB
+    // Cek duplikasi nomor telepon
+    $stmt = $pdo->prepare("SELECT 1 FROM pengguna WHERE no_telepon = :tel LIMIT 1");
+    $stmt->execute([':tel' => $tel]);
+    if ($stmt->fetch()) {
+        return ['success' => false, 'code' => 'dup_telepon', 'message' => 'Nomor WhatsApp sudah terdaftar.'];
+    }
+
     try {
         $pdo->beginTransaction();
 
-        // Enkripsi kata sandi dengan bcrypt
         $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 
-        // Simpan profil & akun ke tabel pengguna dengan role = 'karyawan'
-        $stmtU = $pdo->prepare("INSERT INTO pengguna (nama, no_telepon, email, password_hash, role, is_active, waktu_dibuat)
-                                VALUES (:nama, :telepon, :email, :password_hash, 'karyawan', TRUE, NOW())
+        $stmtU = $pdo->prepare("INSERT INTO pengguna (nama, username, no_telepon, email, password_hash, role, is_active, waktu_dibuat)
+                                VALUES (:nama, :username, :telepon, :email, :password_hash, 'karyawan', TRUE, NOW())
                                 RETURNING id_pengguna");
         $stmtU->execute([
             ':nama'          => $nama,
+            ':username'      => $username,
             ':telepon'       => $tel,
             ':email'         => $email,
             ':password_hash' => $passwordHash,
         ]);
         $idPengguna = (int) $stmtU->fetchColumn();
 
-        $stmtLogReg = $pdo->prepare("
+        $stmtLog = $pdo->prepare("
             INSERT INTO log_aktifitas (id_pengguna, waktu, kategori, aksi, deskripsi, ip_address)
             VALUES (:u, NOW(), 'Keamanan', 'REGISTER', :d, :ip)
         ");
-        $stmtLogReg->execute([
-            ':u'  => $idPengguna,
-            ':d'  => "Pendaftaran akun karyawan baru: {$nama} ({$email})",
+        $stmtLog->execute([
+            ':u'  => (int) ($_SESSION['user_id'] ?? $idPengguna),
+            ':d'  => "Pemilik mendaftarkan akun karyawan baru: {$nama} (@{$username})",
             ':ip' => substr(function_exists('ambil_ip_klien') ? ambil_ip_klien() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), 0, 45),
         ]);
 
@@ -296,7 +320,8 @@ function daftarkan_karyawan(PDO $pdo, string $nama, string $email, string $telep
 
         return [
             'success'     => true,
-            'message'     => 'Pendaftaran akun karyawan berhasil! Silakan masuk dengan akun baru Anda.',
+            'code'        => 'success',
+            'message'     => 'Karyawan berhasil didaftarkan.',
             'id_pengguna' => $idPengguna,
         ];
     } catch (Throwable $e) {
@@ -304,13 +329,14 @@ function daftarkan_karyawan(PDO $pdo, string $nama, string $email, string $telep
             $pdo->rollBack();
         }
         error_log("Gagal mendaftarkan karyawan: " . $e->getMessage());
-        return [
-            'success' => false,
-            'message' => 'Terjadi kesalahan sistem saat menyimpan data pendaftaran. Silakan coba lagi.',
-        ];
+
+        if ($e instanceof PDOException && $e->getCode() === '23505') {
+            return ['success' => false, 'code' => 'dup_username', 'message' => 'Username, email, atau nomor sudah dipakai.'];
+        }
+
+        return ['success' => false, 'code' => 'error', 'message' => 'Terjadi kesalahan sistem saat menyimpan data.'];
     }
 }
-
 /**
  * Buat token reset kata sandi untuk pengguna (pemilik / karyawan) aktif.
  * Menyimpan hash SHA-256 ke tabel reset_password dengan masa berlaku 1 jam.

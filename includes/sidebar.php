@@ -13,7 +13,7 @@ $currentRoute = $route ?? '';
 // Fallback deteksi rute aktif dari URL jika $route belum diset oleh controller/view
 if ($currentRoute === '' && !empty($_SERVER['REQUEST_URI'])) {
     $cleanPath = trim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
-    foreach (['absensi', 'pesanan', 'pelanggan', 'pembayaran', 'laporan', 'log-activity', 'dashboard'] as $r) {
+    foreach (['absensi', 'pesanan', 'pelanggan', 'karyawan', 'pembayaran', 'laporan', 'log-activity', 'dashboard'] as $r) {
         if (preg_match('#(^|/)' . preg_quote($r, '#') . '(/|$)#i', $cleanPath)) {
             $currentRoute = $r;
             break;
@@ -124,6 +124,22 @@ $isMenu = function (array $prefixes) use ($currentRoute) {
 
                 <span>Pelanggan</span>
             </a>
+
+            <!-- 3b. Karyawan (Khusus Pemilik / Admin) -->
+            <?php if ($isPemilik): ?>
+            <?php $act = $isMenu(['karyawan']); ?>
+            <a href="<?php echo $base; ?>karyawan/list"
+               class="<?php echo $act
+                   ? 'bg-[#0085ff] text-white rounded-2xl shadow-sm shadow-[#0085ff]/20'
+                   : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 font-medium rounded-2xl'; ?> px-4 py-3 flex items-center gap-3.5 transition-colors"
+               <?php if ($act) echo 'aria-current="page"'; ?>>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 20c0-3.314 3.582-6 8-6s8 2.686 8 6"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m17 17 1.5 1.5L21 16"/>
+                </svg>
+                <span>Karyawan</span>
+            </a>
+            <?php endif; ?>
 
             <!-- 4. Pembayaran -->
             <?php $act = $isMenu(['pembayaran']); ?>
