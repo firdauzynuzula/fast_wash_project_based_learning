@@ -215,7 +215,10 @@ try {
 
     $pdo->commit();
 
-    header('Location: ' . $base . 'pesanan/sukses?ids=' . implode(',', $idsBaru));
+    $idsBaruParam = implode(',', $idsBaru);
+    $_SESSION['pesanan_baru_auto_wa'] = $idsBaruParam;
+
+    header('Location: ' . $base . 'pesanan/sukses?ids=' . $idsBaruParam);
     exit;
 
 } catch (Exception $e) {

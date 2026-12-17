@@ -13,7 +13,14 @@ return [
     'app_url'         => getenv('APP_URL') ?: 'http://localhost:8000',
 
     // Konfigurasi Brevo (Sendinblue) REST API
-    'brevo_api_key'   => getenv('BREVO_API_KEY') ?: '',
-    'mail_from_email' => getenv('MAIL_FROM_EMAIL') ?: 'support@fastwash.web.id',
-    'mail_from_name'  => getenv('MAIL_FROM_NAME') ?: 'Fast Wash Official',
+    'brevo_api_key'      => getenv('BREVO_API_KEY') ?: '',
+    'mail_from_email'    => getenv('MAIL_FROM_EMAIL') ?: 'support@fastwash.web.id',
+    'mail_from_name'     => getenv('MAIL_FROM_NAME') ?: 'Fast Wash Official',
+
+    // Konfigurasi Meta WhatsApp Cloud API Resmi
+    'wa_phone_number_id' => getenv('WA_PHONE_NUMBER_ID') ?: '',
+    'wa_access_token'    => getenv('WA_ACCESS_TOKEN') ?: '',
+    'wa_template_name'   => getenv('WA_TEMPLATE_NAME') ?: '',
+    'wa_template_lang'   => getenv('WA_TEMPLATE_LANG') ?: 'id',
+    'wa_api_version'     => getenv('WA_API_VERSION') ?: 'v22.0',
 ];

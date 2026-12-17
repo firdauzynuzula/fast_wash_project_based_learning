@@ -2,6 +2,15 @@
 $title = 'Pesanan Dibuat';
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/whatsapp.php';
+require_once __DIR__ . '/_nota_thermal_partial.php';
+
+// Otorisasi peran: hanya pemilik dan karyawan (serta alias sesi lama 'admin')
+$role = $_SESSION['role'] ?? '';
+if (!in_array($role, ['pemilik', 'karyawan', 'admin'], true)) {
+    header('Location: ' . $base);
+    exit;
+}
 
 // Mendukung ?ids=1,2,3 (banyak pesanan) maupun ?id=1
 $raw = $_GET['ids'] ?? ($_GET['id'] ?? '');
@@ -15,8 +24,8 @@ if (!$ids) {
 $placeholders = implode(',', array_fill(0, count($ids), '?'));
 $stmt = $pdo->prepare(
     "SELECT p.id_pesanan, p.kode_pesanan, p.total_harga,
-            p.status_bayar, p.catatan, p.tanggal_pesan, p.token_nota,
-            pl.nama AS nama_pelanggan, pl.no_telepon,
+            p.status, p.status_bayar, p.catatan, p.tanggal_pesan, p.estimasi_selesai, p.token_nota,
+            pl.nama AS nama_pelanggan, pl.no_telepon AS no_pelanggan,
             u.nama AS nama_karyawan,
             (SELECT string_agg(l.nama_layanan, ', ')
                FROM detail_pesanan d JOIN layanan l ON l.id_layanan = d.id_layanan
@@ -34,6 +43,30 @@ $daftar = $stmt->fetchAll();
 if (!$daftar) {
     header('Location: ' . $base . 'pesanan');
     exit;
+}
+
+$notaData = pesanan_siapkan_data_nota_thermal($pdo, $daftar);
+
+$idsParam      = implode(',', array_map(fn($r) => (int) $r['id_pesanan'], $daftar));
+$linkWa        = (string) ($notaData['linkWa'] ?? '');
+$hasWa         = (bool) ($notaData['hasWa'] ?? ($linkWa !== ''));
+$waCloudResult = null;
+if (!empty($_SESSION['pesanan_baru_auto_wa'])) {
+    $sessionAutoIds = trim((string) $_SESSION['pesanan_baru_auto_wa']);
+    unset($_SESSION['pesanan_baru_auto_wa']);
+    if ($hasWa && $sessionAutoIds === $idsParam) {
+        $waCloudResult = kirim_whatsapp_cloud(
+            (string) ($notaData['noWa'] ?? ''),
+            (string) ($notaData['pesanWa'] ?? ''),
+            [
+                (string) ($notaData['kodeInduk'] ?? ''),
+                (string) ($notaData['pesananPertama']['nama_pelanggan'] ?? ''),
+                (string) ($notaData['statusBayarLabel'] ?? ''),
+                'Rp ' . number_format((float) ($notaData['totalHarga'] ?? 0), 0, ',', '.'),
+                (string) ($notaData['urlNota'] ?? ''),
+            ]
+        );
+    }
 }
 
 // Halaman rincian menampilkan semua pesanan dalam transaksi yang sama
@@ -56,133 +89,29 @@ require_once __DIR__ . '/../includes/header.php';
     .sk-info { margin-top: 10px; }
     .sk-info p { font-size: 12px; color: #6B7280; margin: 0 0 4px; line-height: 1.5; }
     .sk-ilu { display: flex; justify-content: center; margin: 26px 0 28px; }
-    .sk-btn { display: block; width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; font-size: 14px; text-align: center; text-decoration: none; font-family: inherit; }
-    .sk-btn-lihat { background: #0085FF; color: #fff; font-weight: 600; }
+    .sk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; font-size: 14px; text-align: center; text-decoration: none; font-family: inherit; cursor: pointer; }
+    .sk-btn-lihat { background: #0085FF; color: #fff; font-weight: 600; border: 0; }
     .sk-btn-lihat:hover { background: #0070D8; }
-    .sk-btn-baru { background: #CFE8FF; color: #0A3D8F; font-weight: 500; margin-top: 12px; }
+    .sk-btn-baru { background: #CFE8FF; color: #0A3D8F; font-weight: 500; margin-top: 12px; border: 0; }
     .sk-btn-baru:hover { background: #BFE0FF; }
-    .sk-btn-cetak { background: #fff; color: #0085FF; border: 1px solid #93C5FD; font-weight: 600; margin-top: 12px; cursor: pointer; }
+    .sk-print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .sk-btn-cetak { background: #fff; color: #0085FF; border: 1px solid #93C5FD; font-weight: 600; font-size: 13px; padding: 12px 10px; }
     .sk-btn-cetak:hover { background: #EFF6FF; }
-
-    #print-area { display: none; }
-
-    @media print {
-        @page {
-            margin: 0;
-            size: auto;
-        }
-        html, body {
-            width: 100% !important;
-            height: auto !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow: visible !important;
-            background: #fff !important;
-        }
-        body > .h-screen > aside,
-        #sidebar-backdrop,
-        header,
-        .sk-card,
-        .sk-wrap::before,
-        .sk-wrap::after {
-            display: none !important;
-        }
-        body > .h-screen,
-        body > .h-screen > div.flex-1,
-        main {
-            display: block !important;
-            width: 100% !important;
-            max-width: none !important;
-            height: auto !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow: visible !important;
-            background: #fff !important;
-        }
-        .sk-wrap {
-            display: block !important;
-            width: 100% !important;
-            min-height: auto !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        #print-area {
-            display: block !important;
-            width: 58mm; /* Ganti menjadi 80mm untuk printer thermal 80mm */
-            max-width: 100%;
-            margin: 6mm auto 0 !important;
-            padding: 3mm;
-            box-sizing: border-box;
-            font-family: "Courier New", Courier, monospace;
-            color: #000;
-            background: #fff;
-        }
-        .print-label {
-            width: 100%;
-            margin: 0 auto;
-            padding: 2mm 0;
-            box-sizing: border-box;
-            page-break-after: always;
-            break-after: page;
-        }
-        .print-label:last-child {
-            page-break-after: auto;
-            break-after: auto;
-        }
-        .print-label-header {
-            text-align: center;
-            font-weight: 700;
-        }
-        .print-label-header strong {
-            display: block;
-            font-size: 14pt;
-        }
-        .print-label-header span {
-            display: block;
-            font-size: 9pt;
-            margin-top: 1mm;
-        }
-        .print-dashed {
-            border-top: 1px dashed #000;
-            margin: 2mm 0;
-        }
-        .print-order-code {
-            text-align: center;
-            font-size: 15pt;
-            font-weight: 800;
-            margin: 2mm 0;
-            word-break: break-word;
-        }
-        .print-row {
-            display: flex;
-            justify-content: space-between;
-            gap: 2mm;
-            font-size: 9pt;
-            line-height: 1.35;
-            margin: 1mm 0;
-        }
-        .print-row span:first-child {
-            flex-shrink: 0;
-            font-weight: 700;
-        }
-        .print-row span:last-child {
-            text-align: right;
-        }
-        .print-payment {
-            font-size: 11pt;
-            font-weight: 900;
-            text-align: center;
-            margin: 2mm 0;
-        }
-        .print-center {
-            text-align: center;
-        }
+    .sk-btn-wa { background: #16A34A; color: #fff; font-weight: 600; margin-top: 12px; border: 0; }
+    .sk-btn-wa:hover { background: #15803D; }
+    .sk-wa-notice { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #FFFBEB; border: 1px solid #FCD34D; color: #92400E; font-size: 12px; line-height: 1.45; text-align: left; }
+    .sk-wa-success { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #ECFDF5; border: 1px solid #6EE7B7; color: #065F46; font-size: 12px; line-height: 1.45; text-align: left; }
+    .sk-wa-empty { margin-top: 12px; font-size: 12px; color: #6B7280; }
+    @media (max-width: 520px) {
+        .sk-card { padding: 32px 22px 28px; }
+        .sk-print-grid { grid-template-columns: 1fr; }
     }
-    @media (max-width: 520px) { .sk-card { padding: 32px 22px 28px; } }
 </style>
 
+<?php pesanan_render_style_thermal('.sk-wrap, .sk-card, .sk-wrap::before, .sk-wrap::after'); ?>
+
 <div class="sk-wrap">
-    <div class="sk-card">
+    <div class="sk-card no-print">
 
         <!-- Ikon centang -->
         <div class="sk-ico">
@@ -196,8 +125,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="sk-info">
             <?php foreach ($daftar as $d): ?>
                 <p>
-                    <?php echo e($d['kode_pesanan']); ?> for <?php echo e($d['nama_pelanggan']); ?>
-                    | <?php echo e($d['nama_layanan'] ?: '-'); ?>
+                    <?php echo e((string) $d['kode_pesanan']); ?> for <?php echo e((string) $d['nama_pelanggan']); ?>
+                    | <?php echo e((string) ($d['nama_layanan'] ?: '-')); ?>
                     | <?php echo (float) $d['total_qty']; ?> kg
                     | Rp <?php echo number_format((float) $d['total_harga'], 0, '.', ','); ?>
                 </p>
@@ -222,69 +151,200 @@ require_once __DIR__ . '/../includes/header.php';
             </svg>
         </div>
 
-        <a href="<?php echo $linkLihat; ?>" class="sk-btn sk-btn-lihat">Lihat Pesanan</a>
-        <a href="<?php echo $base; ?>pesanan/tambah" class="sk-btn sk-btn-baru">Buat Pesanan Baru</a>
-        <button type="button" id="btnCetakLabel" class="sk-btn sk-btn-cetak" onclick="window.print()">Cetak Ulang Label</button>
+        <a href="<?php echo e($linkLihat); ?>" class="sk-btn sk-btn-lihat">Lihat Pesanan</a>
+        <a href="<?php echo e($base); ?>pesanan/tambah" class="sk-btn sk-btn-baru">Buat Pesanan Baru</a>
+
+        <div class="sk-print-grid">
+            <button type="button" id="btnCetakLabel" class="sk-btn sk-btn-cetak" onclick="bukaModalLabelCucian()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Cetak Nota Cucian</span>
+            </button>
+            <button type="button" id="btnCetakPelanggan" class="sk-btn sk-btn-cetak" onclick="bukaModalThermal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Cetak Nota Pelanggan</span>
+            </button>
+        </div>
+
+        <?php if ($hasWa && $linkWa !== ''): ?>
+            <?php if (is_array($waCloudResult)): ?>
+                <?php if (!empty($waCloudResult['sent'])): ?>
+                    <div class="sk-wa-success" role="status" aria-live="polite">
+                        <strong>WhatsApp otomatis terkirim</strong> ke +<?php echo e((string) ($notaData['noWa'] ?? '')); ?> via Meta Cloud API.
+                    </div>
+                <?php elseif (!empty($waCloudResult['configured'])): ?>
+                    <div class="sk-wa-notice" role="status" aria-live="polite">
+                        <strong>Pengiriman otomatis WhatsApp Cloud API gagal:</strong> <?php echo e((string) ($waCloudResult['message'] ?? 'Terjadi kesalahan.')); ?> Silakan kirim manual lewat tombol di bawah.
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+            <a id="btnKirimWa" href="<?php echo e($linkWa); ?>" target="_blank" rel="noopener noreferrer" class="sk-btn sk-btn-wa">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                <span>Kirim Nota ke WhatsApp</span>
+            </a>
+        <?php else: ?>
+            <p class="sk-wa-empty">Nomor WhatsApp pelanggan belum tersedia.</p>
+        <?php endif; ?>
     </div>
-
-    <section id="print-area" aria-label="Label keranjang cucian">
-        <?php foreach ($daftar as $d): ?>
-            <?php
-            $statusBayarLabel = ($d['status_bayar'] === 'lunas') ? 'LUNAS' : 'BELUM BAYAR';
-            $catatanLabel = trim((string) ($d['catatan'] ?? ''));
-            $namaKasir = trim((string) ($d['nama_karyawan'] ?? '')) ?: '-';
-            $tanggalCetak = date('d/m/Y H:i');
-            ?>
-            <article class="print-label">
-                <div class="print-label-header">
-                    <strong>FAST WASH</strong>
-                    <span>LABEL KERANJANG</span>
-                </div>
-
-                <div class="print-dashed"></div>
-
-                <div class="print-order-code"><?php echo e($d['kode_pesanan']); ?></div>
-
-                <div class="print-row">
-                    <span>Nama</span>
-                    <span><?php echo e($d['nama_pelanggan']); ?></span>
-                </div>
-                <div class="print-row">
-                    <span>Layanan</span>
-                    <span><?php echo e($d['nama_layanan'] ?: '-'); ?></span>
-                </div>
-                <div class="print-row">
-                    <span>Berat/Qty</span>
-                    <span><?php echo rtrim(rtrim(number_format((float) $d['total_qty'], 2, '.', ''), '0'), '.'); ?> kg</span>
-                </div>
-
-                <div class="print-payment"><?php echo $statusBayarLabel; ?></div>
-
-                <div class="print-row">
-                    <span>Catatan</span>
-                    <span><?php echo e($catatanLabel !== '' ? $catatanLabel : '-'); ?></span>
-                </div>
-
-                <div class="print-dashed"></div>
-
-                <div class="print-row">
-                    <span>Tanggal &amp; Jam</span>
-                    <span><?php echo e($tanggalCetak); ?></span>
-                </div>
-                <div class="print-row">
-                    <span>Kasir</span>
-                    <span><?php echo e($namaKasir); ?></span>
-                </div>
-            </article>
-        <?php endforeach; ?>
-    </section>
 </div>
 
+<!-- Modal Pratinjau & Area Cetak Nota Cucian (Label Keranjang Thermal 80mm Terpusat) -->
+<div id="modalLabelCucian" class="th-overlay" onclick="if (event.target === this) tutupModalLabelCucian()">
+    <div class="th-dialog" role="dialog" aria-modal="true" aria-labelledby="modalCucianTitle">
+        <div class="th-dialog-head">
+            <h3 id="modalCucianTitle" class="th-dialog-title">Pratinjau Nota Cucian (Thermal)</h3>
+            <button type="button" class="th-dialog-close" onclick="tutupModalLabelCucian()" aria-label="Tutup">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <div class="th-dialog-body">
+            <section id="cucian-print-area" aria-label="Nota Cucian / Label Keranjang Thermal Fast Wash">
+                <?php foreach ($daftar as $d): ?>
+                    <?php
+                    $sbRaw = strtolower((string) ($d['status_bayar'] ?? 'belum_lunas'));
+                    $statusBayarLabel = $sbRaw === 'lunas' ? 'LUNAS' : ($sbRaw === 'sebagian' ? 'BAYAR SEBAGIAN' : 'BELUM LUNAS');
+                    $catatanLabel     = trim((string) ($d['catatan'] ?? ''));
+                    $namaKasir        = trim((string) ($d['nama_karyawan'] ?? '')) ?: '-';
+                    $tanggalCetak     = date('d/m/Y H:i', strtotime((string) ($d['tanggal_pesan'] ?? 'now')));
+                    $qtyFormat        = rtrim(rtrim(number_format((float) $d['total_qty'], 2, '.', ''), '0'), '.');
+                    ?>
+                    <article class="cucian-label-sheet">
+                        <div class="th-center">
+                            <div class="th-logo-wrap" style="color:#000000;">
+                                <svg style="width:34px;height:34px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+                                    <circle cx="12" cy="13.5" r="4.5"/>
+                                    <path d="M10.5 14.5a2 2 0 0 0 3-1.5"/>
+                                    <path d="M8 6h.01M11 6h.01"/>
+                                </svg>
+                            </div>
+                            <h2 class="th-brand">FAST WASH</h2>
+                            <div class="th-status-pill">LABEL KERANJANG</div>
+                            <p class="th-kode-lg"><?php echo e((string) $d['kode_pesanan']); ?></p>
+                        </div>
+
+                        <hr class="th-dash">
+
+                        <div class="th-kv"><span class="k">Nama</span><span class="v bold"><?php echo e((string) $d['nama_pelanggan']); ?></span></div>
+                        <div class="th-kv"><span class="k">Layanan</span><span class="v"><?php echo e((string) ($d['nama_layanan'] ?: '-')); ?></span></div>
+                        <div class="th-kv"><span class="k">Berat/Qty</span><span class="v bold"><?php echo e($qtyFormat); ?> kg</span></div>
+
+                        <hr class="th-solid">
+
+                        <div class="th-center" style="margin: 6px 0;">
+                            <div class="th-status-pill" style="margin: 0;"><?php echo e($statusBayarLabel); ?></div>
+                        </div>
+
+                        <hr class="th-solid">
+
+                        <div class="th-kv"><span class="k">Catatan</span><span class="v"><?php echo e($catatanLabel !== '' ? $catatanLabel : '-'); ?></span></div>
+
+                        <hr class="th-dash">
+
+                        <div class="th-kv"><span class="k">Tanggal &amp; Jam</span><span class="v"><?php echo e($tanggalCetak); ?> WIB</span></div>
+                        <div class="th-kv"><span class="k">Kasir</span><span class="v bold"><?php echo e($namaKasir); ?></span></div>
+                    </article>
+                <?php endforeach; ?>
+            </section>
+        </div>
+
+        <div class="th-dialog-foot no-print">
+            <div class="th-foot-actions">
+                <button type="button" class="th-btn th-btn-sec" onclick="tutupModalLabelCucian()">Tutup</button>
+                <button type="button" class="th-btn th-btn-pri" onclick="cetakLabelCucian()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    <span>Cetak Nota Cucian</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pratinjau & Area Cetak Nota Pelanggan (Thermal 80mm + QR Code) -->
+<?php pesanan_render_modal_nota_pelanggan($notaData, true); ?>
+
 <script>
+    function bukaModalLabelCucian() {
+        document.body.setAttribute('data-print-target', 'cucian');
+        document.getElementById('modalLabelCucian').classList.add('show');
+    }
+    function tutupModalLabelCucian() {
+        document.getElementById('modalLabelCucian').classList.remove('show');
+        document.body.removeAttribute('data-print-target');
+    }
+    function cetakLabelCucian() {
+        document.body.setAttribute('data-print-target', 'cucian');
+        if (typeof window.fastwashSyncThermalPageSize === 'function') {
+            window.fastwashSyncThermalPageSize('cucian');
+        }
+        window.print();
+    }
+
+    function bukaModalThermal() {
+        document.body.setAttribute('data-print-target', 'pelanggan');
+        document.getElementById('modalThermal').classList.add('show');
+    }
+    function tutupModalThermal() {
+        document.getElementById('modalThermal').classList.remove('show');
+        document.body.removeAttribute('data-print-target');
+    }
+    function cetakThermal() {
+        document.body.setAttribute('data-print-target', 'pelanggan');
+        if (typeof window.fastwashSyncThermalPageSize === 'function') {
+            window.fastwashSyncThermalPageSize('pelanggan');
+        }
+        window.print();
+    }
+
+    async function salinLinkNotaQr() {
+        const input  = document.getElementById('nota-qr-link');
+        const defIco = document.getElementById('qrCopyDefault');
+        const okIco  = document.getElementById('qrCopySuccess');
+        if (!input) return;
+        try {
+            await navigator.clipboard.writeText(input.value);
+        } catch (err) {
+            input.select();
+            document.execCommand('copy');
+        }
+        if (defIco && okIco) {
+            defIco.classList.add('hidden');
+            okIco.classList.remove('hidden');
+            setTimeout(() => {
+                okIco.classList.add('hidden');
+                defIco.classList.remove('hidden');
+            }, 1800);
+        }
+    }
+
+    window.addEventListener('afterprint', function () {
+        if (document.getElementById('modalThermal').classList.contains('show')) {
+            document.body.setAttribute('data-print-target', 'pelanggan');
+        } else if (document.getElementById('modalLabelCucian').classList.contains('show')) {
+            document.body.setAttribute('data-print-target', 'cucian');
+        } else {
+            document.body.removeAttribute('data-print-target');
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            tutupModalLabelCucian();
+            tutupModalThermal();
+        }
+    });
+
     document.addEventListener('DOMContentLoaded', function () {
+        document.body.setAttribute('data-print-target', 'both');
+        if (typeof window.fastwashSyncThermalPageSize === 'function') {
+            window.fastwashSyncThermalPageSize('both');
+        }
         window.setTimeout(function () {
+            if (typeof window.fastwashSyncThermalPageSize === 'function') {
+                window.fastwashSyncThermalPageSize('both');
+            }
             window.print();
-        }, 500);
+        }, 450);
     });
 </script>
 
